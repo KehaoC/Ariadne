@@ -5,20 +5,20 @@ import { StackNodeView } from './StackNodeView'
 
 interface Props {
   node: Node
-  spawnIndex: number
+  /** Entrance stagger in milliseconds (computed by the canvas for rhythm). */
+  spawnDelay: number
   selected: boolean
   onPointerDown: (e: React.PointerEvent, node: Node) => void
 }
 
 /** Renders one canvas node at its world position, with a spawn pop-in. */
-export function CanvasNodeView({ node, spawnIndex, selected, onPointerDown }: Props) {
+export function CanvasNodeView({ node, spawnDelay, selected, onPointerDown }: Props) {
   const style: CSSProperties = {
     left: node.x,
     top: node.y,
     width: node.width,
     height: node.height,
-    // Stagger the deal-in: each node pops 90ms after the previous one.
-    ['--pop-delay' as string]: `${Math.min(spawnIndex, 9) * 90}ms`,
+    ['--pop-delay' as string]: `${spawnDelay}ms`,
   }
   const cls = `canvas-node canvas-node-${node.type} node-pop${selected ? ' is-selected' : ''}`
 
@@ -53,7 +53,7 @@ export function CanvasNodeView({ node, spawnIndex, selected, onPointerDown }: Pr
       )
     case 'stack':
       return (
-        <StackNodeView node={node} selected={selected} spawnDelay={Math.min(spawnIndex, 9) * 90} />
+        <StackNodeView node={node} selected={selected} spawnDelay={spawnDelay} />
       )
     default:
       return null

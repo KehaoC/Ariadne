@@ -60,6 +60,11 @@ function Workspace() {
     prevPhaseRef.current = phase
     if (phase === 'explore') return
     setShowItinerary(false) // canvas IS the plan; text detail stays a toggle
+    // The card stacks have served their purpose: clear them so the board owns
+    // the canvas. Their unrated children stay as candidate places → feed rail.
+    if (stacks.length > 0) {
+      dispatch({ type: 'removeNodes', ids: stacks.map((s) => s.id) })
+    }
     const framed = onCanvas.filter((n) => n.type === 'place' || n.type === 'text' || n.type === 'map')
     if (framed.length === 0) return
     const xs = framed.map((n) => n.x)
@@ -76,7 +81,7 @@ function Workspace() {
     cancelCamRef.current?.()
     cancelCamRef.current = tweenCamera(dispatch, doc.camera, pose, 900)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase])
+  }, [phase, stacks])
 
   useEffect(() => () => cancelCamRef.current?.(), [])
 

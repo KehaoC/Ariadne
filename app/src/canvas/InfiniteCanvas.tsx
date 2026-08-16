@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDocument } from './store'
 import { CanvasNodeView } from './CanvasNodeView'
 import { EdgeLayer } from './EdgeLayer'
@@ -29,6 +29,23 @@ export function InfiniteCanvas() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<Drag | null>(null)
   const [marquee, setMarquee] = useState<null | { x: number; y: number; w: number; h: number }>(null)
+
+  // Entrance rhythm: cards appear one at a time. Day headers frame the board
+  // first; places fill column-by-column, top-to-bottom; stacks deal left-right.
+  const spawnDelay = useMemo(() => {
+    const map = new Map<string, number>()
+    const stacks = onCanvas.filter((n) => n.type === 'stack').sort((a, b) => a.x - b.x)
+    stacks.forEach((n, i) => map.set(n.id, i * 130))
+    for (const n of onCanvas) {
+      if (n.type === 'text') map.set(n.id, 40)
+      else if (n.type === 'map') map.set(n.id, 200)
+    }
+    const places = onCanvas
+      .filter((n) => n.type === 'place')
+      .sort((a, b) => (a.x === b.x ? a.y - b.y : a.x - b.x))
+    places.forEach((n, i) => map.set(n.id, 120 + i * 200))
+    return map
+  }, [onCanvas])
 
   const { x, y, zoom } = doc.camera
 
@@ -200,11 +217,11 @@ export function InfiniteCanvas() {
         }}
       >
         <EdgeLayer />
-        {onCanvas.map((node, i) => (
+        {onCanvas.map((node) => (
           <CanvasNodeView
             key={node.id}
             node={node}
-            spawnIndex={i}
+            spawnDelay={spawnDelay.get(node.id) ?? 0}
             selected={doc.selection.includes(node.id)}
             onPointerDown={onNodePointerDown}
           />
