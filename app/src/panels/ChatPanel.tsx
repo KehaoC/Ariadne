@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../types'
+import type { TripPhase } from '../canvas/document'
+
+/** Contextual quick replies nudging the demo through the loop. */
+const QUICK_REPLIES: Record<TripPhase, string[]> = {
+  explore: ["Done rating — let's plan the trip ✨"],
+  plan: ['This route works — refine the details', 'Add one more stop I rated maybe'],
+  detail: ['Propose the bookings for this plan', 'I paid — please verify'],
+}
 
 export function ChatPanel({
   messages,
   running,
   connected,
   onSend,
+  phase,
 }: {
   messages: ChatMessage[]
   running: boolean
   connected: boolean
   onSend: (text: string) => void
+  phase: TripPhase
 }) {
   const [input, setInput] = useState('')
   const bottomRef = useRef<HTMLDivElement | null>(null)
@@ -26,21 +36,22 @@ export function ChatPanel({
     setInput('')
   }
 
+  const replies = QUICK_REPLIES[phase] ?? []
+
   return (
     <div className="chat-panel">
       <header className="chat-header">
         <span className="chat-dot" data-state={connected ? 'on' : 'off'} />
-        <span>Ariadne</span>
-        {running && <span className="chat-thinking">Thinking…</span>}
+        <span className="chat-title">Ariadne</span>
+        {running && (
+          <span className="chat-thinking">
+            <span className="chat-thinking-dot" />
+            Thinking…
+          </span>
+        )}
       </header>
 
       <div className="chat-messages">
-        {messages.length === 0 && (
-          <div className="chat-empty">
-            <p>👋 Hi! Tell me about your trip — destination, length, budget, and preferences.</p>
-            <p className="chat-empty-hint">e.g. Plan a 5-day Tokyo trip with a budget of 8000 CNY.</p>
-          </div>
-        )}
         {messages.map((m) => (
           <div key={m.id} className={`chat-msg chat-msg-${m.role}`}>
             <div className="chat-bubble">{m.text || (m.streaming ? '…' : '')}</div>
@@ -48,17 +59,29 @@ export function ChatPanel({
         ))}
         {running && messages[messages.length - 1]?.role === 'user' && (
           <div className="chat-msg chat-msg-assistant">
-            <div className="chat-bubble chat-bubble-pending">…</div>
+            <div className="chat-bubble chat-bubble-pending">
+              <span className="typing"><i /><i /><i /></span>
+            </div>
           </div>
         )}
         <div ref={bottomRef} />
       </div>
 
+      {replies.length > 0 && (
+        <div className="chat-quick">
+          {replies.map((r) => (
+            <button key={r} type="button" className="chat-chip" disabled={!connected || running} onClick={() => onSend(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+      )}
+
       <form className="chat-input" onSubmit={submit}>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Describe your trip…"
+          placeholder="Tell the agent anything…"
           disabled={!connected}
         />
         <button type="submit" disabled={!connected || !input.trim()}>

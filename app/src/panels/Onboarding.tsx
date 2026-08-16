@@ -1,12 +1,28 @@
 import { useState } from 'react'
+import AccordionGallery from './AccordionGallery'
 
 const SUGGESTIONS = [
-  { icon: '🗼', title: 'Tokyo in 5 days', prompt: 'Plan a 5-day Tokyo trip. I love food and anime culture, budget around 8000 CNY.' },
-  { icon: '🏝️', title: 'Island getaway', prompt: 'Plan a 4-day island getaway. I want to relax and unwind, budget around 6000 CNY.' },
-  { icon: '🏔️', title: 'Kyoto autumn', prompt: 'Plan a 3-day Kyoto trip focused on autumn leaves and temples, budget around 5000 CNY.' },
-  { icon: '🍜', title: 'Food tour', prompt: 'Plan a 3-day food-focused trip, budget around 4000 CNY, keep the pace relaxed.' },
+  { icon: '🌋', label: 'Bali', prompt: 'I want to go to Bali' },
+  { icon: '🗼', label: 'Tokyo', prompt: 'I want to go to Tokyo' },
+  { icon: '🍁', label: 'Kyoto', prompt: 'I want to go to Kyoto' },
+  { icon: '🏝️', label: 'Sanya', prompt: 'I want to go to Sanya' },
 ]
 
+/** Real catalog photos powering the hero accordion. */
+const GALLERY_ITEMS = [
+  { image: '/media/places/exp-kelingking.jpg', label: 'Nusa Penida', link: '#' },
+  { image: '/media/places/exp-tegalalang.jpg', label: 'Tegalalang Rice Terraces', link: '#' },
+  { image: '/media/places/att-tanah-lot.jpg', label: 'Tanah Lot', link: '#' },
+  { image: '/media/places/exp-kecak-uluwatu.jpg', label: 'Kecak Fire Dance', link: '#' },
+  { image: '/media/places/stay-alila-uluwatu.jpg', label: 'Uluwatu Cliffs', link: '#' },
+  { image: '/media/places/food-jimbaran.jpg', label: 'Jimbaran Bay', link: '#' },
+]
+
+/**
+ * Cinematic entry screen: an aurora field on top, a React-Bits accordion
+ * gallery of real destination photography along the bottom, and one glassy
+ * command bar in between. One line — "I want to go to Bali" — starts the loop.
+ */
 export function Onboarding({
   connected,
   onSend,
@@ -15,54 +31,83 @@ export function Onboarding({
   onSend: (text: string) => void
 }) {
   const [input, setInput] = useState('')
+  const [leaving, setLeaving] = useState(false)
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault()
-    const text = input.trim()
-    if (!text) return
-    onSend(text)
-    setInput('')
+  function submit(e?: React.FormEvent, preset?: string) {
+    e?.preventDefault()
+    const text = (preset ?? input).trim()
+    if (!text || leaving) return
+    setLeaving(true)
+    // Let the exit animation play before the parent swaps screens.
+    setTimeout(() => onSend(text), 620)
   }
 
   return (
-    <div className="onboarding">
-      <div className="onboarding-center">
-        <h1 className="onboarding-title">Where to?</h1>
-        <p className="onboarding-subtitle">Tell the travel agent your destination, length of stay, and preferences — it will build a complete itinerary for you.</p>
+    <div className={`ob${leaving ? ' is-leaving' : ''}`}>
+      <div className="ob-aurora" aria-hidden>
+        <span className="aur aur-1" />
+        <span className="aur aur-2" />
+        <span className="aur aur-3" />
+      </div>
 
-        <form className="onboarding-input" onSubmit={submit}>
-          <textarea
+      <div className="ob-content">
+        <div className="ob-eyebrow">
+          <span className="ob-eyebrow-dot" />
+          ARIADNE · TRAVEL, DESIGNED WITH AN AGENT
+        </div>
+        <h1 className="ob-title">
+          Where to, <em>next?</em>
+        </h1>
+        <p className="ob-sub">
+          Name a destination and the agent lays out five stacks of cards on your
+          canvas — experiences, sights, food, stays and more. Explore, plan and
+          book together, all the way to takeoff.
+        </p>
+
+        <form className="ob-bar" onSubmit={(e) => submit(e)}>
+          <span className="ob-bar-icon">✈️</span>
+          <input
+            className="ob-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="e.g. Plan a 5-day Tokyo trip with a budget of 8000 CNY…"
-            rows={3}
+            placeholder="I want to go to Bali…"
             disabled={!connected}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                submit(e)
-              }
-            }}
+            autoFocus
           />
-          <button type="submit" disabled={!connected || !input.trim()}>
-            Plan my trip
+          <button className="ob-go" type="submit" disabled={!connected || !input.trim()}>
+            Take off
+            <span className="ob-go-arrow">→</span>
           </button>
         </form>
 
-        <div className="onboarding-cards">
+        <div className="ob-chips">
           {SUGGESTIONS.map((s) => (
             <button
-              key={s.title}
+              key={s.label}
               type="button"
-              className="suggestion-card"
+              className="ob-chip"
               disabled={!connected}
-              onClick={() => onSend(s.prompt)}
+              onClick={(e) => submit(e, s.prompt)}
             >
-              <span className="suggestion-icon">{s.icon}</span>
-              <span className="suggestion-title">{s.title}</span>
+              <span>{s.icon}</span>
+              {s.label}
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="ob-gallery">
+        <AccordionGallery
+          items={GALLERY_ITEMS}
+          defaultIndex={2}
+          expandRatio={0.4}
+          trigger="hover"
+          height={280}
+          gap={10}
+          radius={18}
+          tilt={6}
+        />
+        <div className="ob-hint">{connected ? 'Agent online' : 'Connecting to the agent…'}</div>
       </div>
     </div>
   )

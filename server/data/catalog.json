@@ -1,0 +1,864 @@
+{
+  "destination": "Bali",
+  "destinationZh": "巴厘岛",
+  "center": {
+    "lat": -8.65,
+    "lng": 115.2
+  },
+  "places": [
+    {
+      "id": "exp-monkey-forest",
+      "name": "Sacred Monkey Forest Sanctuary",
+      "nameZh": "圣猴森林公园",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.5188,
+        "lng": 115.2586
+      },
+      "address": "Jl. Monkey Forest, Ubud",
+      "area": "Ubud",
+      "price": {
+        "amount": 120000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "jungle",
+        "monkeys",
+        "temple"
+      ],
+      "description": "A moss-covered jungle sanctuary in the heart of Ubud where 700+ long-tailed macaques roam free among 14th-century temples.",
+      "image": "/media/places/exp-monkey-forest.jpg"
+    },
+    {
+      "id": "exp-tegalalang",
+      "name": "Tegalalang Rice Terraces",
+      "nameZh": "德格拉朗梯田",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.4312,
+        "lng": 115.2774
+      },
+      "address": "Tegalalang, Gianyar",
+      "area": "Ubud",
+      "price": {
+        "amount": 50000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 3,
+      "tags": [
+        "rice terrace",
+        "swing",
+        "sunrise",
+        "unesco"
+      ],
+      "description": "Emerald-green stepped paddies carved into the valley — Bali's most photographed landscape, best at golden hour with a jungle swing ride.",
+      "video": "/media/video/rice-paddies.mp4",
+      "image": "/media/places/exp-tegalalang.jpg"
+    },
+    {
+      "id": "exp-kecak-uluwatu",
+      "name": "Kecak Fire Dance at Uluwatu",
+      "nameZh": "乌鲁瓦图凯卡克火舞",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.8291,
+        "lng": 115.0849
+      },
+      "address": "Pura Luhur Uluwatu amphitheatre",
+      "area": "Uluwatu",
+      "price": {
+        "amount": 150000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "sunset",
+        "dance",
+        "culture",
+        "fire"
+      ],
+      "description": "A hypnotic chant of a hundred men circles a blazing fire as the Ramayana unfolds on a clifftop stage — timed perfectly with the sunset.",
+      "video": "/media/video/drummers.mp4",
+      "image": "/media/places/exp-kecak-uluwatu.jpg"
+    },
+    {
+      "id": "exp-kelingking",
+      "name": "Kelingking Beach, Nusa Penida",
+      "nameZh": "精灵坠崖海滩",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.7515,
+        "lng": 115.471
+      },
+      "address": "Bunga Mekar, Nusa Penida",
+      "area": "Nusa Penida",
+      "price": {
+        "amount": 0,
+        "currency": "IDR",
+        "level": "free"
+      },
+      "durationH": 5,
+      "tags": [
+        "t-rex cliff",
+        "beach",
+        "day trip",
+        "boat"
+      ],
+      "description": "The famous T-Rex headland plunging into turquoise water — a boat day-trip to Nusa Penida with the most dramatic viewpoint in Bali.",
+      "video": "/media/video/cliff-waves.mp4",
+      "image": "/media/places/exp-kelingking.jpg"
+    },
+    {
+      "id": "exp-mount-batur",
+      "name": "Mount Batur Sunrise Trek",
+      "nameZh": "巴图尔火山日出徒步",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.2422,
+        "lng": 115.3753
+      },
+      "address": "Kintamani, Bangli",
+      "area": "Kintamani",
+      "price": {
+        "amount": 550000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 6,
+      "tags": [
+        "volcano",
+        "sunrise",
+        "hiking",
+        "2am start"
+      ],
+      "description": "A 2am headlamp climb up an active volcano to watch dawn break over a sea of clouds, with Lake Batur glittering 1,717m below.",
+      "video": "/media/video/batur-lake.mp4",
+      "image": "/media/places/exp-mount-batur.jpg"
+    },
+    {
+      "id": "exp-bali-swing",
+      "name": "Aloha Ubud Swing",
+      "nameZh": "巴厘岛高空秋千",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.4612,
+        "lng": 115.2695
+      },
+      "address": "Jl. Raya Tegalalang, Ubud",
+      "area": "Ubud",
+      "price": {
+        "amount": 350000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 2,
+      "tags": [
+        "swing",
+        "photo",
+        "jungle",
+        "instagram"
+      ],
+      "description": "Swing out over a palm-filled gorge in a flowing dress — the iconic Bali shot, with nests and sky-beds for more photos.",
+      "video": "/media/video/bali-swing.mp4",
+      "image": "/media/places/exp-bali-swing.jpg"
+    },
+    {
+      "id": "exp-ayung-rafting",
+      "name": "Ayung River Rafting",
+      "nameZh": "阿勇河漂流",
+      "stack": "experience",
+      "category": "activity",
+      "geo": {
+        "lat": -8.556,
+        "lng": 115.276
+      },
+      "address": "Ayung River, Ubud",
+      "area": "Ubud",
+      "price": {
+        "amount": 450000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 4,
+      "tags": [
+        "rafting",
+        "river",
+        "jungle",
+        "adventure"
+      ],
+      "description": "Two hours of class II–III rapids through a gorge of carved stone walls, waterfalls and rainforest — wild but beginner-friendly.",
+      "video": "/media/video/paragliding.mp4",
+      "image": "/media/places/exp-ayung-rafting.jpg"
+    },
+    {
+      "id": "att-uluwatu-temple",
+      "name": "Uluwatu Temple",
+      "nameZh": "乌鲁瓦图情人崖",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.8291,
+        "lng": 115.0849
+      },
+      "address": "Pecatu, South Kuta",
+      "area": "Uluwatu",
+      "price": {
+        "amount": 50000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "temple",
+        "cliff",
+        "sunset",
+        "monkeys"
+      ],
+      "description": "An 11th-century sea temple perched on a 70m limestone cliff — arrive at 5pm, stay for the fire dance as the sun drops into the Indian Ocean.",
+      "video": "/media/video/cliff-sea.mp4",
+      "image": "/media/places/att-uluwatu-temple.jpg"
+    },
+    {
+      "id": "att-tanah-lot",
+      "name": "Tanah Lot Temple",
+      "nameZh": "海神庙",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.6212,
+        "lng": 115.0868
+      },
+      "address": "Beraban, Tabanan",
+      "area": "Tabanan",
+      "price": {
+        "amount": 75000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "temple",
+        "sea",
+        "sunset",
+        "iconic"
+      ],
+      "description": "Bali's most iconic silhouette: a temple on a tide-cut rock islet, surrounded by surf at high tide and glowing gold at sunset.",
+      "video": "/media/video/cliff-sea.mp4",
+      "image": "/media/places/att-tanah-lot.jpg"
+    },
+    {
+      "id": "att-tirta-empul",
+      "name": "Tirta Empul Holy Spring Temple",
+      "nameZh": "圣泉寺",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.4162,
+        "lng": 115.3153
+      },
+      "address": "Tampaksiring, Gianyar",
+      "area": "Tampaksiring",
+      "price": {
+        "amount": 50000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "temple",
+        "holy water",
+        "ritual",
+        "purification"
+      ],
+      "description": "A 1,000-year-old water temple where Balinese Hindus queue to be purified under 13 holy fountains — join the ritual with a rented sarong.",
+      "video": "/media/video/incense.mp4",
+      "image": "/media/places/att-tirta-empul.jpg"
+    },
+    {
+      "id": "att-ulun-danu",
+      "name": "Ulun Danu Beratan Temple",
+      "nameZh": "水神庙",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.2752,
+        "lng": 115.1668
+      },
+      "address": "Lake Beratan, Bedugul",
+      "area": "Bedugul",
+      "price": {
+        "amount": 75000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "temple",
+        "lake",
+        "mountains",
+        "floating"
+      ],
+      "description": "The 'floating temple' on misty Lake Beratan — the 50,000-rupiah note's view, ringed by cool highland gardens at 1,200m.",
+      "video": "/media/video/batur-lake.mp4",
+      "image": "/media/places/att-ulun-danu.jpg"
+    },
+    {
+      "id": "att-handara-gate",
+      "name": "Handara Iconic Gate",
+      "nameZh": "汉达拉善恶门",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.2287,
+        "lng": 115.1593
+      },
+      "address": "Pancasari, Buleleng",
+      "area": "Bedugul",
+      "price": {
+        "amount": 50000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 1,
+      "tags": [
+        "gate",
+        "photo",
+        "split gate"
+      ],
+      "description": "The towering split gate framed by misty mountains — Bali's most famous photo spot, best before 9am to skip the queue.",
+      "image": "/media/places/att-handara-gate.jpg"
+    },
+    {
+      "id": "att-tirta-gangga",
+      "name": "Tirta Gangga Water Palace",
+      "nameZh": "蒂尔塔冈加水上皇宫",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.412,
+        "lng": 115.587
+      },
+      "address": "Ababi, Karangasem",
+      "area": "East Bali",
+      "price": {
+        "amount": 40000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "water palace",
+        "koi",
+        "fountains",
+        "gardens"
+      ],
+      "description": "A royal water palace of stepping stones across koi-filled pools, tiered fountains and guardian statues — buy fish food at the gate.",
+      "image": "/media/places/att-tirta-gangga.jpg"
+    },
+    {
+      "id": "att-besakih",
+      "name": "Besakih Great Temple",
+      "nameZh": "百沙基母庙",
+      "stack": "attraction",
+      "category": "attraction",
+      "geo": {
+        "lat": -8.3742,
+        "lng": 115.4509
+      },
+      "address": "Besakih, Karangasem",
+      "area": "East Bali",
+      "price": {
+        "amount": 60000,
+        "currency": "IDR",
+        "level": "$"
+      },
+      "durationH": 3,
+      "tags": [
+        "mother temple",
+        "agung",
+        "holiest"
+      ],
+      "description": "Bali's Mother Temple — 23 terraced shrines climbing the slopes of Mount Agung, the island's holiest and grandest complex.",
+      "image": "/media/places/att-besakih.jpg"
+    },
+    {
+      "id": "food-ibu-oka",
+      "name": "Warung Babi Guling Ibu Oka",
+      "nameZh": "Ibu Oka 烤乳猪饭",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.5065,
+        "lng": 115.2625
+      },
+      "address": "Jl. Suweta, Ubud",
+      "area": "Ubud",
+      "price": {
+        "level": "$"
+      },
+      "durationH": 1,
+      "tags": [
+        "babi guling",
+        "suckling pig",
+        "warung",
+        "local"
+      ],
+      "description": "Bali's legendary suckling pig plate — crispy skin, spiced pork, lawar and rice, Anthony Bourdain's pick, sell-out by early afternoon.",
+      "image": "/media/places/food-ibu-oka.jpg"
+    },
+    {
+      "id": "food-jimbaran",
+      "name": "Jimbaran Bay Seafood Grills",
+      "nameZh": "金巴兰海鲜烧烤",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.7844,
+        "lng": 115.1626
+      },
+      "address": "Jimbaran Beach, South Kuta",
+      "area": "Jimbaran",
+      "price": {
+        "level": "$$"
+      },
+      "durationH": 2,
+      "tags": [
+        "seafood",
+        "bbq",
+        "beach",
+        "sunset dinner"
+      ],
+      "description": "Toes-in-the-sand seafood BBQ: snapper, clams and prawns grilled over coconut husks as planes glide into the sunset behind the bay.",
+      "video": "/media/video/beach-sunset.mp4",
+      "image": "/media/places/food-jimbaran.jpg"
+    },
+    {
+      "id": "food-sisterfields",
+      "name": "Sisterfields",
+      "nameZh": "Sisterfields 早午餐",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.6812,
+        "lng": 115.156
+      },
+      "address": "Jl. Kayu Cendana, Seminyak",
+      "area": "Seminyak",
+      "price": {
+        "level": "$$"
+      },
+      "durationH": 1,
+      "tags": [
+        "brunch",
+        "cafe",
+        "aussie",
+        "coffee"
+      ],
+      "description": "Seminyak's cult Aussie-style brunch spot — smashed avo, ricotta hotcakes and seriously good flat whites in an airy all-day cafe.",
+      "image": "/media/places/food-sisterfields.jpg"
+    },
+    {
+      "id": "food-la-brisa",
+      "name": "La Brisa Beach Club",
+      "nameZh": "La Brisa 海滩餐厅",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.6613,
+        "lng": 115.1324
+      },
+      "address": "Jl. Pantai Batu Mejan, Canggu",
+      "area": "Canggu",
+      "price": {
+        "level": "$$$"
+      },
+      "durationH": 3,
+      "tags": [
+        "beach club",
+        "seafood",
+        "sunset",
+        "canggu"
+      ],
+      "description": "A driftwood fantasy built from 500 old fisherman boats — ceviche and cocktails in a palm-shaded pool deck facing Echo Beach sunsets.",
+      "image": "/media/places/food-la-brisa.jpg"
+    },
+    {
+      "id": "food-locavore",
+      "name": "Locavore NXT",
+      "nameZh": "Locavore NXT 创意料理",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.517,
+        "lng": 115.266
+      },
+      "address": "Nyuh Kuning, Ubud",
+      "area": "Ubud",
+      "price": {
+        "level": "$$$$"
+      },
+      "durationH": 3,
+      "tags": [
+        "fine dining",
+        "tasting menu",
+        "local ingredients"
+      ],
+      "description": "Asia's 50 Best regular — an all-Indonesian tasting menu that turns jackfruit, kemiri and heritage pork into a 3-hour edible story.",
+      "image": "/media/places/food-locavore.jpg"
+    },
+    {
+      "id": "food-warung-mangku",
+      "name": "Nasi Ayam Kedewatan Ibu Mangku",
+      "nameZh": "Ibu Mangku 鸡肉饭",
+      "stack": "food",
+      "category": "food",
+      "geo": {
+        "lat": -8.581,
+        "lng": 115.251
+      },
+      "address": "Jl. Raya Kedewatan, Ubud",
+      "area": "Ubud",
+      "price": {
+        "level": "$"
+      },
+      "durationH": 1,
+      "tags": [
+        "nasi ayam",
+        "spicy",
+        "local legend"
+      ],
+      "description": "The plate Ubud locals queue for: shredded spiced chicken, sate lilit, egg and fiery sambal over rice — since the 1960s, under $2.",
+      "image": "/media/places/food-warung-mangku.jpg"
+    },
+    {
+      "id": "stay-fs-sayan",
+      "name": "Four Seasons Resort Bali at Sayan",
+      "nameZh": "山妍四季度假酒店",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.498,
+        "lng": 115.242
+      },
+      "address": "Sayan, Ubud",
+      "area": "Ubud",
+      "price": {
+        "amount": 9500000,
+        "currency": "IDR",
+        "level": "$$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "luxury",
+        "jungle",
+        "river",
+        "iconic lotus pond"
+      ],
+      "description": "Enter across a sky-bridge onto a giant lotus pond floating above the Ayung gorge — the jungle resort that defines Ubud luxury.",
+      "image": "/media/places/stay-fs-sayan.jpg"
+    },
+    {
+      "id": "stay-hanging-gardens",
+      "name": "Hanging Gardens of Bali",
+      "nameZh": "空中花园酒店",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.447,
+        "lng": 115.242
+      },
+      "address": "Payangan, Gianyar",
+      "area": "Payangan",
+      "price": {
+        "amount": 8000000,
+        "currency": "IDR",
+        "level": "$$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "infinity pool",
+        "jungle",
+        "villas"
+      ],
+      "description": "Home to the world's most photographed split-level infinity pool, cantilevered over the rainforest canopy with villa-only privacy.",
+      "image": "/media/places/stay-hanging-gardens.jpg"
+    },
+    {
+      "id": "stay-alila-uluwatu",
+      "name": "Alila Villas Uluwatu",
+      "nameZh": "阿丽拉乌鲁瓦图别墅",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.844,
+        "lng": 115.129
+      },
+      "address": "Jl. Belimbing Sari, Uluwatu",
+      "area": "Uluwatu",
+      "price": {
+        "amount": 11000000,
+        "currency": "IDR",
+        "level": "$$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "cliff-top",
+        "design",
+        "sunset cabana"
+      ],
+      "description": "A minimalist cliff-edge masterpiece — 65m infinity pool, floating sunset cabana, and villas dissolving into the horizon.",
+      "image": "/media/places/stay-alila-uluwatu.jpg"
+    },
+    {
+      "id": "stay-potato-head",
+      "name": "Potato Head Suites",
+      "nameZh": "土豆头套房酒店",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.679,
+        "lng": 115.15
+      },
+      "address": "Jl. Petitenget, Seminyak",
+      "area": "Seminyak",
+      "price": {
+        "amount": 4500000,
+        "currency": "IDR",
+        "level": "$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "beach club",
+        "design",
+        "creative village"
+      ],
+      "description": "Seminyak's creative village: a zero-waste design hotel wrapped around Bali's most famous beach club, steps from the surf.",
+      "image": "/media/places/stay-potato-head.jpg"
+    },
+    {
+      "id": "stay-capella",
+      "name": "Capella Ubud",
+      "nameZh": "乌布嘉佩乐帐篷酒店",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.475,
+        "lng": 115.262
+      },
+      "address": "Keliki, Tegalalang",
+      "area": "Ubud",
+      "price": {
+        "amount": 16000000,
+        "currency": "IDR",
+        "level": "$$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "tented camp",
+        "bill bensley",
+        "rainforest"
+      ],
+      "description": "Bill Bensley's fantasy tented camp — 22 Dutch-explorer tents hidden in untouched rainforest, each with a private salt-water pool.",
+      "image": "/media/places/stay-capella.jpg"
+    },
+    {
+      "id": "stay-mulia",
+      "name": "The Mulia, Nusa Dua",
+      "nameZh": "穆丽雅度假酒店",
+      "stack": "stay",
+      "category": "stay",
+      "geo": {
+        "lat": -8.796,
+        "lng": 115.224
+      },
+      "address": "Jl. Raya Nusa Dua Selatan",
+      "area": "Nusa Dua",
+      "price": {
+        "amount": 6000000,
+        "currency": "IDR",
+        "level": "$$$"
+      },
+      "durationH": 24,
+      "tags": [
+        "beachfront",
+        "pool",
+        "family",
+        "grand"
+      ],
+      "description": "Nusa Dua's grand dame — a statue-lined infinity pool cascading to a calm white-sand beach, legendary Sunday brunch included.",
+      "image": "/media/places/stay-mulia.jpg"
+    },
+    {
+      "id": "other-ubud-market",
+      "name": "Ubud Art Market",
+      "nameZh": "乌布艺术市场",
+      "stack": "other",
+      "category": "shopping",
+      "geo": {
+        "lat": -8.5068,
+        "lng": 115.2625
+      },
+      "address": "Jl. Raya Ubud",
+      "area": "Ubud",
+      "price": {
+        "level": "$"
+      },
+      "durationH": 2,
+      "tags": [
+        "market",
+        "bargaining",
+        "rattan bags",
+        "sarongs"
+      ],
+      "description": "A maze of stalls for rattan round bags, sarongs and wood carvings — go at 8am for first-sale luck prices and haggle to 40%.",
+      "image": "/media/places/other-ubud-market.jpg"
+    },
+    {
+      "id": "other-sundays",
+      "name": "Sundays Beach Club",
+      "nameZh": "Sundays 海滩俱乐部",
+      "stack": "other",
+      "category": "activity",
+      "geo": {
+        "lat": -8.847,
+        "lng": 115.157
+      },
+      "address": "Jl. Pantai Selatan Gau, Ungasan",
+      "area": "Ungasan",
+      "price": {
+        "amount": 650000,
+        "currency": "IDR",
+        "level": "$$$"
+      },
+      "durationH": 5,
+      "tags": [
+        "beach club",
+        "inclinator",
+        "bonfire",
+        "kayak"
+      ],
+      "description": "A cliff inclinator drops you to a private white-sand cove — kayaks, snorkels and sunset bonfires with s'mores on the sand.",
+      "image": "/media/places/other-sundays.jpg"
+    },
+    {
+      "id": "other-finns",
+      "name": "Finns Beach Club",
+      "nameZh": "Finns 海滩俱乐部",
+      "stack": "other",
+      "category": "activity",
+      "geo": {
+        "lat": -8.672,
+        "lng": 115.138
+      },
+      "address": "Jl. Pantai Berawa, Canggu",
+      "area": "Canggu",
+      "price": {
+        "amount": 750000,
+        "currency": "IDR",
+        "level": "$$$"
+      },
+      "durationH": 5,
+      "tags": [
+        "beach club",
+        "party",
+        "pools",
+        "dj"
+      ],
+      "description": "Bali's biggest beachfront party: 3 pools, 9 bars and a sunset DJ set on Berawa beach — daybeds sell out, book ahead.",
+      "image": "/media/places/other-finns.jpg"
+    },
+    {
+      "id": "other-karsa-spa",
+      "name": "Karsa Spa & Campuhan Ridge",
+      "nameZh": "坎普罕山脊与花浴",
+      "stack": "other",
+      "category": "activity",
+      "geo": {
+        "lat": -8.503,
+        "lng": 115.254
+      },
+      "address": "Bangkiang Sidem, Ubud",
+      "area": "Ubud",
+      "price": {
+        "amount": 400000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 3,
+      "tags": [
+        "spa",
+        "flower bath",
+        "ridge walk",
+        "sunset"
+      ],
+      "description": "Walk the golden Campuhan ridge at 5pm, then sink into a petal-filled flower bath at Karsa's lotus-pond spa — book days ahead.",
+      "image": "/media/places/other-karsa-spa.jpg"
+    },
+    {
+      "id": "other-batu-bolong",
+      "name": "Batu Bolong Surf & Sunset",
+      "nameZh": "巴都博龙冲浪海滩",
+      "stack": "other",
+      "category": "activity",
+      "geo": {
+        "lat": -8.6595,
+        "lng": 115.1304
+      },
+      "address": "Batu Bolong Beach, Canggu",
+      "area": "Canggu",
+      "price": {
+        "amount": 350000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 4,
+      "tags": [
+        "surf",
+        "beginner waves",
+        "canggu",
+        "sunset"
+      ],
+      "description": "Canggu's gentle longboard wave — rent a board or take a lesson, then watch sunset surfers from Old Man's lawn with a Bintang.",
+      "video": "/media/video/beach-sunset.mp4",
+      "image": "/media/places/other-batu-bolong.jpg"
+    },
+    {
+      "id": "other-lembongan",
+      "name": "Nusa Lembongan Snorkel Trip",
+      "nameZh": "蓝梦岛浮潜",
+      "stack": "other",
+      "category": "activity",
+      "geo": {
+        "lat": -8.679,
+        "lng": 115.443
+      },
+      "address": "Jungut Batu, Nusa Lembongan",
+      "area": "Nusa Lembongan",
+      "price": {
+        "amount": 600000,
+        "currency": "IDR",
+        "level": "$$"
+      },
+      "durationH": 8,
+      "tags": [
+        "snorkel",
+        "manta rays",
+        "mangrove",
+        "island"
+      ],
+      "description": "Fast-boat to a slower island: drift-snorkel with manta rays at Manta Bay, cruise the mangroves, sunset at Devil's Tear.",
+      "image": "/media/places/other-lembongan.jpg"
+    }
+  ],
+  "heroVideo": "/media/video/hero-temple.mp4"
+}

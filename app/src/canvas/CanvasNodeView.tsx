@@ -1,29 +1,26 @@
+import type { CSSProperties } from 'react'
 import type { Node } from './document'
-
-const CATEGORY_ICON: Record<string, string> = {
-  food: '🍜',
-  attraction: '🎡',
-  stay: '🏨',
-  shopping: '🛍️',
-  activity: '🎟️',
-  transport: '🚗',
-}
+import { MapNodeView } from './MapNodeView'
+import { StackNodeView } from './StackNodeView'
 
 interface Props {
   node: Node
+  spawnIndex: number
   selected: boolean
   onPointerDown: (e: React.PointerEvent, node: Node) => void
 }
 
-/** Renders one canvas node at its world position. */
-export function CanvasNodeView({ node, selected, onPointerDown }: Props) {
-  const style: React.CSSProperties = {
+/** Renders one canvas node at its world position, with a spawn pop-in. */
+export function CanvasNodeView({ node, spawnIndex, selected, onPointerDown }: Props) {
+  const style: CSSProperties = {
     left: node.x,
     top: node.y,
     width: node.width,
     height: node.height,
+    // Stagger the deal-in: each node pops 90ms after the previous one.
+    ['--pop-delay' as string]: `${Math.min(spawnIndex, 9) * 90}ms`,
   }
-  const cls = `canvas-node canvas-node-${node.type}${selected ? ' is-selected' : ''}`
+  const cls = `canvas-node canvas-node-${node.type} node-pop${selected ? ' is-selected' : ''}`
 
   function handlePointerDown(e: React.PointerEvent) {
     // Let the canvas own selection/movement; do not start a pan here.
@@ -52,9 +49,11 @@ export function CanvasNodeView({ node, selected, onPointerDown }: Props) {
       )
     case 'map':
       return (
-        <div className={`${cls} canvas-node-map`} style={style} onPointerDown={handlePointerDown}>
-          <div className="canvas-node-placeholder">🗺️ Map</div>
-        </div>
+        <MapNodeView node={node} selected={selected} onPointerDown={onPointerDown} />
+      )
+    case 'stack':
+      return (
+        <StackNodeView node={node} selected={selected} spawnDelay={Math.min(spawnIndex, 9) * 90} />
       )
     default:
       return null
@@ -82,12 +81,15 @@ function PlaceBody({ node }: { node: Node }) {
   const p = node.place
   return (
     <div className="place-body">
-      <div className="place-icon">{CATEGORY_ICON[p.category] ?? '📍'}</div>
+      {p.imageUrl && (
+        <img className="place-thumb" src={p.imageUrl} alt="" draggable={false} />
+      )}
       <div className="place-info">
-        <div className="place-name">{p.name}</div>
+        <div className="place-name">{p.nameZh ?? p.name}</div>
         {p.price?.level && <div className="place-price">{p.price.level}</div>}
         {p.description && <div className="place-desc">{p.description}</div>}
       </div>
+      <div className="place-intent-dot" data-intent={p.intent ?? ''} />
     </div>
   )
 }

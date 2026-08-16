@@ -178,10 +178,11 @@ export function InfiniteCanvas() {
           transformOrigin: '0 0',
         }}
       >
-        {onCanvas.map((node) => (
+        {onCanvas.map((node, i) => (
           <CanvasNodeView
             key={node.id}
             node={node}
+            spawnIndex={i}
             selected={doc.selection.includes(node.id)}
             onPointerDown={onNodePointerDown}
           />

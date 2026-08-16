@@ -3,8 +3,8 @@
  * and selection. Components read through context and mutate through dispatch,
  * so the same actions will later be exposed to the agent as tools.
  */
-import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode, type Dispatch } from 'react'
-import { createDocument, type Document, type Node, type NodeState, type NodeBase, type Edge } from './document'
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode, type Dispatch } from 'react'
+import { createDocument, type Document, type Node, type NodeState, type Edge, type TripPhase, type PlaceIntent } from './document'
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -15,7 +15,7 @@ export type DocumentAction =
   | { type: 'addNodes'; nodes: Node[] }
   | { type: 'removeNode'; id: string }
   | { type: 'removeNodes'; ids: string[] }
-  | { type: 'updateNode'; id: string; patch: Partial<Omit<NodeBase, 'id' | 'type'>> }
+  | { type: 'updateNode'; id: string; patch: Record<string, unknown> }
   | { type: 'moveNode'; id: string; x: number; y: number }
   | { type: 'setNodeState'; id: string; state: NodeState }
   | { type: 'addEdge'; edge: Edge }
@@ -26,6 +26,9 @@ export type DocumentAction =
   | { type: 'clearSelection' }
   | { type: 'setCamera'; x: number; y: number; zoom: number }
   | { type: 'setDestination'; destination: string }
+  | { type: 'setPhase'; phase: TripPhase }
+  | { type: 'setIntent'; id: string; intent: PlaceIntent | undefined }
+  | { type: 'setActiveStack'; stackId: string | null }
   | { type: 'replaceDocument'; document: Document }
 
 function nodeKey(n: Node) {
@@ -121,8 +124,25 @@ function reducer(doc: Document, action: DocumentAction): Document {
     case 'setDestination': {
       return { ...doc, meta: { ...doc.meta, destination: action.destination, updatedAt: stamp.updatedAt } }
     }
+    case 'setPhase': {
+      return { ...doc, phase: action.phase }
+    }
+    case 'setIntent': {
+      return {
+        ...doc,
+        meta: stamp,
+        nodes: doc.nodes.map((n) => {
+          if (n.id !== action.id || n.type !== 'place') return n
+          return { ...n, place: { ...n.place, intent: action.intent } } as Node
+        }),
+      }
+    }
+    case 'setActiveStack': {
+      return { ...doc, activeStack: action.stackId }
+    }
     case 'replaceDocument': {
-      return action.document
+      // Remote documents never carry the ephemeral overlay state; keep ours.
+      return { ...action.document, activeStack: doc.activeStack }
     }
     default:
       return doc
@@ -141,6 +161,8 @@ interface StoreValue {
   candidates: Node[]
   saved: Node[]
   selectedNodes: Node[]
+  stacks: Node[]
+  placesById: Map<string, Extract<Node, { type: 'place' }>>
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
@@ -149,16 +171,43 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
   const [doc, dispatch] = useReducer(reducer, initial ?? createDocument())
 
   // --- Sync with the bridge -------------------------------------------------
+  // 0. On mount, ADOPT the bridge's document if it has content (the agent may
+  //    already have dealt stacks / pinned places) — never blind-overwrite it.
   // 1. POST the document (debounced) whenever it changes locally.
   // 2. Subscribe to SSE `document` broadcasts (agent mutations) and replace
   //    the local document with the authoritative version.
+  const adoptedRef = useRef(false)
 
   useEffect(() => {
+    let cancelled = false
+    async function adopt() {
+      try {
+        const res = await fetch('/api/document')
+        const body = await res.json()
+        const remote = body?.document
+        if (!cancelled && remote && Array.isArray(remote.nodes) && remote.nodes.length > 1 && remote.camera) {
+          // activeStack is ephemeral UI state — never resume into an open overlay.
+          dispatch({ type: 'replaceDocument', document: { ...remote, activeStack: null } })
+        }
+      } catch {
+        // bridge unreachable — stay local
+      } finally {
+        if (!cancelled) adoptedRef.current = true
+      }
+    }
+    void adopt()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    if (!adoptedRef.current) return
     const timer = setTimeout(() => {
+      // Strip ephemeral UI state before syncing to the bridge.
+      const syncDoc = { ...doc, activeStack: null }
       void fetch('/api/document', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ document: doc }),
+        body: JSON.stringify({ document: syncDoc }),
       })
     }, 400)
     return () => clearTimeout(timer)
@@ -204,7 +253,11 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
     const saved = doc.nodes.filter((n) => n.state === 'saved')
     const sel = new Set(doc.selection)
     const selectedNodes = doc.nodes.filter((n) => sel.has(n.id))
-    return { doc, dispatch, onCanvas, candidates, saved, selectedNodes }
+    const stacks = doc.nodes.filter((n) => n.type === 'stack')
+    const placesById = new Map(
+      doc.nodes.filter((n): n is Extract<Node, { type: 'place' }> => n.type === 'place').map((p) => [p.id, p]),
+    )
+    return { doc, dispatch, onCanvas, candidates, saved, selectedNodes, stacks, placesById }
   }, [doc])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

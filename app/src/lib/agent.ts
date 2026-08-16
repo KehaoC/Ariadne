@@ -5,14 +5,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BridgeEvent, ChatMessage, TravelPlan } from '../types'
 
+/** A bookable item proposed by the agent (checkout sheet). */
+export interface BookingItem {
+  id: string
+  kind: 'flight' | 'hotel' | 'ticket' | 'transfer' | 'activity' | 'other'
+  title: string
+  subtitle?: string
+  date?: string
+  price?: { amount?: number; currency?: string }
+  status: 'proposed' | 'paid' | 'declined'
+  paidAt?: string
+}
+
 export interface AgentState {
   connected: boolean
   running: boolean
   sessionId: string | null
   messages: ChatMessage[]
   plan: TravelPlan | null
+  bookings: BookingItem[]
   send: (text: string) => Promise<void>
   updatePlan: (plan: TravelPlan) => Promise<void>
+  setBookingStatus: (id: string, status: BookingItem['status']) => Promise<void>
 }
 
 function parsePlan(text: string): TravelPlan | null {
@@ -32,6 +46,7 @@ export function useAgent(): AgentState {
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [plan, setPlan] = useState<TravelPlan | null>(null)
+  const [bookings, setBookings] = useState<BookingItem[]>([])
   const streamRef = useRef<AbortController | null>(null)
 
   // We track the in-flight assistant message outside state so token deltas do
@@ -74,6 +89,10 @@ export function useAgent(): AgentState {
       if (evt.kind === 'ui-state') {
         // Another tab (or the agent's own write-back) changed the UI state.
         setPlan(evt.plan)
+        return
+      }
+      if (evt.kind === 'bookings') {
+        setBookings(Array.isArray(evt.items) ? evt.items : [])
         return
       }
       if (evt.kind === 'status') {
@@ -189,5 +208,15 @@ export function useAgent(): AgentState {
     })
   }, [])
 
-  return { connected, running, sessionId, messages, plan, send, updatePlan }
+  const setBookingStatus = useCallback(async (id: string, status: BookingItem['status']) => {
+    // Optimistic flip; the bridge broadcast is authoritative.
+    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)))
+    await fetch('/api/bookings/status', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id, status }),
+    })
+  }, [])
+
+  return { connected, running, sessionId, messages, plan, bookings, send, updatePlan, setBookingStatus }
 }

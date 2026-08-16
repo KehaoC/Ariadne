@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import 'leaflet/dist/leaflet.css'
 import './styles.css'
 
 // Default to light (white) theme. Set data-theme on <html> so CSS tokens

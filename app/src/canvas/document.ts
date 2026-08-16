@@ -5,12 +5,18 @@
  * renderer of this Document; the agent's tools mutate the Document.
  */
 
-export type NodeType = 'place' | 'media' | 'text' | 'map'
+export type NodeType = 'place' | 'media' | 'text' | 'map' | 'stack'
 
 /** Lifecycle of a node, driving Feed → canvas flow. */
 export type NodeState = 'candidate' | 'saved' | 'on-canvas' | 'ordered'
 
 export type NodeSource = 'agent' | 'feed' | 'user' | 'import'
+
+/** Trip-planning phase. */
+export type TripPhase = 'explore' | 'plan' | 'detail'
+
+/** The user's expressed intent toward a place (orthogonal to node state). */
+export type PlaceIntent = 'must' | 'maybe' | 'pass'
 
 export type PlaceCategory =
   | 'food'
@@ -19,6 +25,9 @@ export type PlaceCategory =
   | 'shopping'
   | 'activity'
   | 'transport'
+
+/** Explore card stack category (user-facing grouping). */
+export type StackCategory = 'experience' | 'attraction' | 'food' | 'stay' | 'other'
 
 export interface Geo {
   lat: number
@@ -46,13 +55,26 @@ export interface PlaceNode extends NodeBase {
   type: 'place'
   place: {
     name: string
+    /** Localized (Chinese) name, when from the catalog. */
+    nameZh?: string
     geo: Geo
     address?: string
+    /** Area cluster, e.g. "Ubud" — used to group itinerary days. */
+    area?: string
     category: PlaceCategory
     price?: { amount?: number; currency?: string; level?: string }
+    /** Typical visit duration in hours. */
+    durationH?: number
+    tags?: string[]
     description?: string
     /** Referenced media node ids (videos/images about this place). */
     media: string[]
+    /** Hero image URL (real photo, resolved via a provider). */
+    imageUrl?: string
+    /** Real video clip URL (autoplayed in the rating overlay). */
+    video?: string
+    /** The user's expressed intent toward this place. */
+    intent?: PlaceIntent
   }
 }
 
@@ -84,7 +106,22 @@ export interface MapNode extends NodeBase {
   }
 }
 
-export type Node = PlaceNode | MediaNode | TextNode | MapNode
+/**
+ * A "stack" node: a categorized pile of cards shown during the explore phase.
+ * It references place node ids by category; clicking a stack expands the cards
+ * in a center overlay for the user to rate them.
+ */
+export interface StackNode extends NodeBase {
+  type: 'stack'
+  stack: {
+    category: StackCategory
+    label: string
+    /** Place node ids in this stack. */
+    children: string[]
+  }
+}
+
+export type Node = PlaceNode | MediaNode | TextNode | MapNode | StackNode
 
 /** A relationship between two nodes. */
 export interface Edge {
@@ -107,10 +144,14 @@ export interface Document {
     /** The user's initial destination, a global anchor. */
     destination?: string
   }
+  /** Current trip-planning phase. */
+  phase: TripPhase
   nodes: Node[]
   edges: Edge[]
   camera: { x: number; y: number; zoom: number }
   selection: string[]
+  /** The stack currently expanded in the center overlay (null = none). */
+  activeStack: string | null
 }
 
 /** Create an empty document. */
@@ -120,10 +161,12 @@ export function createDocument(id?: string): Document {
     version: 1,
     id: id ?? crypto.randomUUID(),
     meta: { title: 'Untitled trip', createdAt: now, updatedAt: now },
+    phase: 'explore',
     nodes: [],
     edges: [],
     camera: { x: 0, y: 0, zoom: 1 },
     selection: [],
+    activeStack: null,
   }
 }
 

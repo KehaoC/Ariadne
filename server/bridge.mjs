@@ -82,6 +82,68 @@ function saveDocument(doc, { fromAgent = false } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Destination catalog: curated places with local real-media paths, served to
+// the agent (search_catalog tool) so every card carries a real photo/video.
+// ---------------------------------------------------------------------------
+
+const CATALOG_FILE = join(fileURLToPath(new URL('.', import.meta.url)), 'data', 'catalog.json')
+let catalog = null
+try {
+  catalog = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'))
+} catch (err) {
+  console.error('[bridge] failed to load catalog:', err.message)
+}
+
+// ---------------------------------------------------------------------------
+// Bookings ("pay with agent"): the agent proposes a list of bookable items
+// (flights / hotels / tickets / transfers); the user pays or declines them in
+// the checkout sheet. Persisted so the state survives restarts.
+// ---------------------------------------------------------------------------
+
+const BOOKINGS_FILE = join(STATE_DIR, 'bookings.json')
+const BOOKINGS_TMP = BOOKINGS_FILE + '.tmp'
+
+let bookingsState = { items: [], updatedAt: null }
+if (existsSync(BOOKINGS_FILE)) {
+  try {
+    const parsed = JSON.parse(readFileSync(BOOKINGS_FILE, 'utf8'))
+    if (parsed && Array.isArray(parsed.items)) bookingsState = { items: parsed.items, updatedAt: parsed.updatedAt ?? null }
+  } catch (err) {
+    console.error('[bridge] failed to load bookings, starting fresh:', err.message)
+  }
+}
+
+function persistBookings() {
+  writeFileSync(BOOKINGS_TMP, JSON.stringify(bookingsState))
+  renameSync(BOOKINGS_TMP, BOOKINGS_FILE)
+  broadcast({ kind: 'bookings', items: bookingsState.items, updatedAt: bookingsState.updatedAt })
+}
+
+/** Agent proposes (replaces) the booking list. Paid items survive re-proposal. */
+function proposeBookings(items) {
+  const paid = new Map(bookingsState.items.filter((i) => i.status === 'paid').map((i) => [i.id, i]))
+  const next = items.map((i) => {
+    const prev = paid.get(i.id)
+    if (prev) return { ...i, status: 'paid', paidAt: prev.paidAt }
+    return { ...i, status: i.status === 'declined' ? 'declined' : 'proposed' }
+  })
+  bookingsState = { items: next, updatedAt: new Date().toISOString() }
+  persistBookings()
+}
+
+/** User flips one item's status (paid / declined / proposed). */
+function setBookingStatus(id, status) {
+  const item = bookingsState.items.find((i) => i.id === id)
+  if (!item) return false
+  item.status = status
+  if (status === 'paid') item.paidAt = new Date().toISOString()
+  else delete item.paidAt
+  bookingsState.updatedAt = new Date().toISOString()
+  persistBookings()
+  return true
+}
+
+// ---------------------------------------------------------------------------
 // Runtime subprocess + JSON-RPC
 // ---------------------------------------------------------------------------
 
@@ -109,6 +171,19 @@ child.stdout.on('data', (chunk) => {
       // Server -> client notification
       if (msg.method === 'session.event') {
         broadcast({ kind: 'event', ...msg.params })
+        // The bridge is the source of truth for the plan: capture the agent's
+        // update_plan tool call directly, so the plan persists even with no
+        // browser connected (and replays to any page that opens later).
+        const evt = msg.params?.event
+        if (evt?.type === 'tool/call' && evt.data?.name === 'update_plan' && typeof evt.data?.arguments === 'string') {
+          try {
+            const parsed = JSON.parse(evt.data.arguments)
+            const plan = parsed?.plan ?? parsed
+            if (plan && Array.isArray(plan.days)) {
+              saveUiState({ plan, updatedAt: new Date().toISOString() })
+            }
+          } catch { /* malformed arguments stream — the browser path covers it */ }
+        }
       } else if (msg.method === 'session.status') {
         broadcast({ kind: 'status', ...msg.params })
       }
@@ -202,7 +277,10 @@ const server = createServer(async (req, res) => {
       await initializePromise
       const result = await request('session/prompt', {
         sessionId,
-        contentBlocks: [{ type: 'text', text }],
+        contentBlocks: [
+          { type: 'text', text: `[context] Today is ${new Date().toISOString().slice(0, 10)}.` },
+          { type: 'text', text },
+        ],
       })
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ ok: true, messageId: result.messageId }))
@@ -236,6 +314,55 @@ const server = createServer(async (req, res) => {
     })
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ ok: true, plan: uiState.plan, updatedAt: uiState.updatedAt }))
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/catalog') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(catalog ?? { places: [] }))
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/bookings') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(bookingsState))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/bookings') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    let incoming
+    try { incoming = JSON.parse(body) } catch { incoming = null }
+    if (!incoming || !Array.isArray(incoming.items)) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'items array is required' }))
+      return
+    }
+    proposeBookings(incoming.items)
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, ...bookingsState }))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/bookings/status') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    let incoming
+    try { incoming = JSON.parse(body) } catch { incoming = null }
+    const allowed = ['proposed', 'paid', 'declined']
+    if (!incoming || typeof incoming.id !== 'string' || !allowed.includes(incoming.status)) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'id and status (proposed|paid|declined) are required' }))
+      return
+    }
+    if (!setBookingStatus(incoming.id, incoming.status)) {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'booking not found' }))
+      return
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, ...bookingsState }))
     return
   }
 

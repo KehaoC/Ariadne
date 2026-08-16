@@ -140,10 +140,10 @@ export function PlanPanel({
   if (!plan) {
     return (
       <div className="plan-panel plan-empty">
-        <div className="plan-empty-hero">🧳</div>
-        <h2>No itinerary yet</h2>
-        <p>Tell the agent where you want to go on the right, and it will build your itinerary here step by step.</p>
-        <p className="plan-empty-hint">Once generated, click any text to edit — changes sync back to the agent.</p>
+        <div className="plan-empty-hero">🗺️</div>
+        <h2>Composing your route…</h2>
+        <p>The agent is weaving your must-go places into a day-by-day route. It lands here in a moment.</p>
+        <p className="plan-empty-hint">Once it lands, click any text to edit — changes sync straight back.</p>
         {running && <div className="plan-loading">Planning…</div>}
       </div>
     )
@@ -172,7 +172,7 @@ export function PlanPanel({
 
       <div className="plan-days">
         {plan.days.map((day, di) => (
-          <section className="plan-day" key={day.day}>
+          <section className="plan-day" key={day.day} style={{ animationDelay: `${Math.min(di, 10) * 80}ms` }}>
             <div className="plan-day-head">
               <span className="plan-day-num">Day {day.day}</span>
               <span className="plan-day-title">

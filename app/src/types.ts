@@ -78,6 +78,8 @@ export type BridgeEvent =
   | { kind: 'event'; sessionId: string; event: { type: string; seq: number; data: unknown } }
   | { kind: 'status'; sessionId: string; status: 'idle' | 'running' }
   | { kind: 'ui-state'; plan: TravelPlan | null; updatedAt: string | null }
+  | { kind: 'bookings'; items: import('./lib/agent').BookingItem[]; updatedAt: string | null }
+  | { kind: 'document'; document: unknown }
   | { kind: 'child-closed'; code?: number | null; signal?: string | null }
 
 /** A chat bubble shown in the right panel. */
