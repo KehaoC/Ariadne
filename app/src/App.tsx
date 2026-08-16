@@ -1,19 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useAgent } from './lib/agent'
 import { ChatPanel } from './panels/ChatPanel'
 import { Onboarding } from './panels/Onboarding'
 import { PhaseSwitcher } from './panels/PhaseSwitcher'
-import { PlanPanel } from './panels/PlanPanel'
+import { Sidebar } from './panels/Sidebar'
 import { CheckoutSheet } from './panels/CheckoutSheet'
 import { StackOverlay } from './panels/StackOverlay'
-import { DiscoverPanel } from './panels/DiscoverPanel'
 import { InfiniteCanvas } from './canvas/InfiniteCanvas'
 import { DocumentProvider, useDocument } from './canvas/store'
 import { createDocument } from './canvas/document'
 import { tweenCamera, fitRect } from './canvas/tween'
 
 const CHAT_W = 432 // chat panel + margins
-const FEED_W = 332 // discover rail + margins
+const SIDEBAR_W = 396 // left sidebar + margins
 
 /**
  * Workspace shell. The infinite canvas is the base layer; panels float above
@@ -23,7 +22,6 @@ const FEED_W = 332 // discover rail + margins
 function Workspace() {
   const { connected, running, messages, activities, plan, bookings, send, updatePlan, setBookingStatus } = useAgent()
   const { doc, dispatch, stacks, onCanvas } = useDocument()
-  const [showItinerary, setShowItinerary] = useState(false)
   const framedRef = useRef(false)
   const cancelCamRef = useRef<(() => void) | null>(null)
   const prevPhaseRef = useRef(doc.phase)
@@ -61,7 +59,6 @@ function Workspace() {
     if (prevPhaseRef.current === phase) return
     prevPhaseRef.current = phase
     if (phase === 'explore') return
-    setShowItinerary(false) // canvas IS the plan; text detail stays a toggle
     // The card stacks have served their purpose: clear them so the board owns
     // the canvas. Their unrated children stay as candidate places → feed rail.
     if (stacks.length > 0) {
@@ -74,10 +71,10 @@ function Workspace() {
     const pose = fitRect(
       { minX: Math.min(...xs) - 220, maxX: Math.max(...xs) + 220, minY: Math.min(...ys) - 200, maxY: Math.max(...ys) + 220 },
       {
-        width: Math.max(600, window.innerWidth - CHAT_W - FEED_W),
+        width: Math.max(600, window.innerWidth - CHAT_W - SIDEBAR_W),
         height: Math.max(400, window.innerHeight - 120),
         pad: 80,
-        offsetX: FEED_W,
+        offsetX: SIDEBAR_W,
       },
     )
     cancelCamRef.current?.()
@@ -115,8 +112,8 @@ function Workspace() {
               <span>＋</span> New trip
             </button>
             {phase !== 'explore' && (
-              <aside className="float-panel float-feed">
-                <DiscoverPanel />
+              <aside className="float-panel float-sidebar">
+                <Sidebar plan={plan} running={running} onPlanChange={updatePlan} />
               </aside>
             )}
             <main className="float-panel float-chat">
@@ -129,22 +126,6 @@ function Workspace() {
                 phase={phase}
               />
             </main>
-
-            {plan && (
-              <button
-                className={`itinerary-toggle${showItinerary ? ' is-on' : ''}`}
-                style={{ right: CHAT_W + 12 }}
-                onClick={() => setShowItinerary((v) => !v)}
-              >
-                🗺 Itinerary
-                <span className="itinerary-days">{plan.days.length}d</span>
-              </button>
-            )}
-            {showItinerary && plan && (
-              <aside className="float-panel float-itinerary" style={{ right: CHAT_W + 12 }}>
-                <PlanPanel plan={plan} running={running} onPlanChange={updatePlan} />
-              </aside>
-            )}
 
             <CheckoutSheet bookings={bookings} onSetStatus={setBookingStatus} phase={phase} />
             <StackOverlay onSend={send} />

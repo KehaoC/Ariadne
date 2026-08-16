@@ -65,7 +65,7 @@ function nodeFromCatalog(c: CatalogPlaceLite, saved = false): PlaceNode {
  * cards (one-and-a-half visible, scroll-snapped). Every rating shapes what
  * surfaces; ♡ saves, "Add to workspace" pins a card straight into a day column.
  */
-export function DiscoverPanel() {
+export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
   const { doc, dispatch } = useDocument()
   const [catalog, setCatalog] = useState<CatalogPlaceLite[]>([])
   const [leaving, setLeaving] = useState<string | null>(null)
@@ -207,10 +207,10 @@ export function DiscoverPanel() {
       dispatch({ type: 'setSelection', ids: [item.id] })
       const move = actions.find((a) => a.type === 'moveNode')
       if (move && typeof move.x === 'number' && typeof move.y === 'number') {
-        const FEED_W = 332
+        const SIDEBAR_W = 396
         const CHAT_W = 432
-        const freeW = Math.max(600, window.innerWidth - FEED_W - CHAT_W)
-        const cx = FEED_W + freeW / 2
+        const freeW = Math.max(600, window.innerWidth - SIDEBAR_W - CHAT_W)
+        const cx = SIDEBAR_W + freeW / 2
         const cy = window.innerHeight / 2
         const zoom = 0.9
         tweenCamera(
@@ -234,10 +234,12 @@ export function DiscoverPanel() {
 
   return (
     <div className="discover">
-      <header className="discover-header">
-        <span className="discover-title">For you</span>
-        <span className="discover-count">{saved.length + picks.length + unrated.length}</span>
-      </header>
+      {!bare && (
+        <header className="discover-header">
+          <span className="discover-title">For you</span>
+          <span className="discover-count">{saved.length + picks.length + unrated.length}</span>
+        </header>
+      )}
       <div className="discover-scroll">
         {empty && (
           <div className="discover-empty">
