@@ -149,8 +149,8 @@ export default function App() {
       source: 'user',
       x: -160,
       y: 340,
-      width: 460,
-      height: 320,
+      width: 900,
+      height: 600,
       z: 0,
       map: {
         center: { lat: -8.65, lng: 115.2 },
