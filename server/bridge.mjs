@@ -217,7 +217,10 @@ function wireChild(c) {
   })
   c.on('exit', (code, signal) => {
     console.error(`[bridge] runtime exited code=${code} signal=${signal}`)
-    broadcast({ kind: 'child-closed', code, signal })
+    if (c === child) broadcast({ kind: 'child-closed', code, signal })
+    // A stale child (killed by a reset) must NOT nuke the new child's pending
+    // requests — its exit event fires after the replacement is already live.
+    if (c !== child) return
     for (const { reject } of pending.values()) reject(new Error('runtime exited'))
     pending.clear()
   })

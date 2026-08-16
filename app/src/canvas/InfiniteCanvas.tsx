@@ -217,15 +217,17 @@ export function InfiniteCanvas() {
         }}
       >
         <EdgeLayer />
-        {onCanvas.map((node) => (
-          <CanvasNodeView
-            key={node.id}
-            node={node}
-            spawnDelay={spawnDelay.get(node.id) ?? 0}
-            selected={doc.selection.includes(node.id)}
-            onPointerDown={onNodePointerDown}
-          />
-        ))}
+        {onCanvas
+          .filter((node) => doc.phase !== 'explore' || node.type !== 'map')
+          .map((node) => (
+            <CanvasNodeView
+              key={node.id}
+              node={node}
+              spawnDelay={spawnDelay.get(node.id) ?? 0}
+              selected={doc.selection.includes(node.id)}
+              onPointerDown={onNodePointerDown}
+            />
+          ))}
       </div>
 
       {marquee && (

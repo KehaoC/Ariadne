@@ -30,7 +30,9 @@ function Workspace() {
 
   const started = messages.length > 0 || stacks.length > 0 || plan != null
   const phase = doc.phase
-  const curating = started && phase === 'explore' && stacks.length === 0
+  // The curating shimmer only shows while the agent is actually working its
+  // turn — never as a stuck default before the user has asked for a trip.
+  const curating = started && running && phase === 'explore' && stacks.length === 0
 
   async function newTrip() {
     if (!window.confirm('Start a new trip? This clears the current canvas and chat.')) return
