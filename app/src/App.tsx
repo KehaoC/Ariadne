@@ -92,7 +92,7 @@ function Workspace() {
         {curating && (
           <div className="curating" style={{ left: 0, right: CHAT_W }}>
             <div className="curating-row">
-              {[0, 1, 2, 3, 4].map((i) => (
+              {[0, 1, 2].map((i) => (
                 <div key={i} className="curating-card" style={{ animationDelay: `${i * 130}ms` }} />
               ))}
             </div>
