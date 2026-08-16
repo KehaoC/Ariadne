@@ -17,11 +17,33 @@ export interface BookingItem {
   paidAt?: string
 }
 
+/** A live tool-call activity shown in the chat while the agent works. */
+export interface ToolActivity {
+  id: string
+  name: string
+  label: string
+  status: 'running' | 'done'
+}
+
+const TOOL_LABELS: Record<string, string> = {
+  search_catalog: 'Curating places',
+  read_document: 'Reading the canvas',
+  update_document: 'Arranging the canvas',
+  update_plan: 'Writing the itinerary',
+  read_ui_context: 'Reading your edits',
+  search_flights: 'Checking live flights',
+  search_hotels: 'Finding stays',
+  search_pois: 'Checking tickets',
+  propose_bookings: 'Building your checkout',
+  read_bookings: 'Verifying payment',
+}
+
 export interface AgentState {
   connected: boolean
   running: boolean
   sessionId: string | null
   messages: ChatMessage[]
+  activities: ToolActivity[]
   plan: TravelPlan | null
   bookings: BookingItem[]
   send: (text: string) => Promise<void>
@@ -45,6 +67,7 @@ export function useAgent(): AgentState {
   const [running, setRunning] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [activities, setActivities] = useState<ToolActivity[]>([])
   const [plan, setPlan] = useState<TravelPlan | null>(null)
   const [bookings, setBookings] = useState<BookingItem[]>([])
   const streamRef = useRef<AbortController | null>(null)
@@ -153,26 +176,32 @@ export function useAgent(): AgentState {
           break
         }
         case 'tool/call': {
-          const data = e.data as { name?: string; arguments?: string }
+          const data = e.data as { name?: string; arguments?: string; callId?: string }
+          if (data.name) {
+            const act: ToolActivity = {
+              id: data.callId ?? crypto.randomUUID(),
+              name: data.name,
+              label: TOOL_LABELS[data.name] ?? data.name,
+              status: 'running',
+            }
+            setActivities((prev) => [...prev.filter((a) => a.id !== act.id), act])
+          }
           if (data.name === 'update_plan' && data.arguments) {
             const p = parsePlan(data.arguments)
-            if (p) {
-              setPlan(p)
-              // Persist the agent's write-back too, so read_ui_context later
-              // sees the same state the UI is showing (single source of truth).
-              void fetch('/api/ui-state', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ plan: p }),
-              })
-            }
+            if (p) setPlan(p) // the bridge also captures it server-side
           }
           break
         }
         case 'tool/result': {
-          // The canonical value already reached the UI via tool/call arguments;
-          // a tool/result here simply marks the plan as accepted. No extra parse
-          // needed because the render text is prose, not the structured plan.
+          // Mark the matching activity done (results carry no callId — settle
+          // the oldest running one; tools here execute sequentially).
+          setActivities((prev) => {
+            const idx = prev.findIndex((a) => a.status === 'running')
+            if (idx === -1) return prev
+            const next = [...prev]
+            next[idx] = { ...next[idx], status: 'done' }
+            return next
+          })
           break
         }
       }
@@ -189,6 +218,7 @@ export function useAgent(): AgentState {
     const trimmed = text.trim()
     if (!trimmed) return
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text: trimmed }])
+    setActivities([])
     draftRef.current = ''
     await fetch('/api/message', {
       method: 'POST',
@@ -218,5 +248,5 @@ export function useAgent(): AgentState {
     })
   }, [])
 
-  return { connected, running, sessionId, messages, plan, bookings, send, updatePlan, setBookingStatus }
+  return { connected, running, sessionId, messages, activities, plan, bookings, send, updatePlan, setBookingStatus }
 }

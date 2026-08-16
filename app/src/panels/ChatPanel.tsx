@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../types'
+import type { ToolActivity } from '../lib/agent'
 import type { TripPhase } from '../canvas/document'
 
 /** Contextual quick replies nudging the demo through the loop. */
@@ -11,12 +12,14 @@ const QUICK_REPLIES: Record<TripPhase, string[]> = {
 
 export function ChatPanel({
   messages,
+  activities,
   running,
   connected,
   onSend,
   phase,
 }: {
   messages: ChatMessage[]
+  activities: ToolActivity[]
   running: boolean
   connected: boolean
   onSend: (text: string) => void
@@ -27,7 +30,7 @@ export function ChatPanel({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  }, [messages, activities])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -57,6 +60,16 @@ export function ChatPanel({
             <div className="chat-bubble">{m.text || (m.streaming ? '…' : '')}</div>
           </div>
         ))}
+        {activities.length > 0 && (
+          <div className="chat-activities">
+            {activities.map((a) => (
+              <div key={a.id} className={`chat-act is-${a.status}`}>
+                <span className="chat-act-icon">{a.status === 'done' ? '✓' : <span className="chat-act-spin" />}</span>
+                <span className="chat-act-label">{a.label}{a.status === 'running' ? '…' : ''}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {running && messages[messages.length - 1]?.role === 'user' && (
           <div className="chat-msg chat-msg-assistant">
             <div className="chat-bubble chat-bubble-pending">

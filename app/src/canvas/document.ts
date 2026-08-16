@@ -73,6 +73,10 @@ export interface PlaceNode extends NodeBase {
     imageUrl?: string
     /** Real video clip URL (autoplayed in the rating overlay). */
     video?: string
+    /** Scheduled start time on the itinerary board (plan phase), e.g. "09:30". */
+    time?: string
+    /** Short agent note for the scheduled stop (plan phase). */
+    note?: string
     /** The user's expressed intent toward this place. */
     intent?: PlaceIntent
   }

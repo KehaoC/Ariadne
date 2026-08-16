@@ -18,9 +18,9 @@ interface Props {
 }
 
 /**
- * A stack node: a photo-covered pile of cards on the canvas. Hover fans the
- * pile; clicking opens the rating overlay with a shared-element FLIP — the
- * cover image grows out of this exact spot on the canvas.
+ * A stack node: an unmistakable PILE of photo cards — three layered covers
+ * fanned behind the top one, a count badge, and the must-go tally. Hover fans
+ * the pile open; clicking grows the top card into the rating overlay (FLIP).
  */
 export function StackNodeView({ node, selected, spawnDelay }: Props) {
   const { dispatch, placesById } = useDocument()
@@ -31,8 +31,12 @@ export function StackNodeView({ node, selected, spawnDelay }: Props) {
   const places = children.map((id) => placesById.get(id)).filter((p): p is NonNullable<typeof p> => p != null)
   const unrated = places.filter((p) => !p.place.intent)
   const mustCount = places.filter((p) => p.place.intent === 'must').length
-  const cover = unrated[0] ?? places[0]
   const done = places.length > 0 && unrated.length === 0
+
+  const covers = (unrated.length > 0 ? unrated : places)
+    .map((p) => p.place.imageUrl)
+    .filter((u): u is string => Boolean(u))
+    .slice(0, 3)
 
   function open() {
     const el = rootRef.current
@@ -53,14 +57,15 @@ export function StackNodeView({ node, selected, spawnDelay }: Props) {
     >
       <div className="stack-body">
         <div className="stack-fan">
-          <span className="stack-card stack-card-1" />
-          <span className="stack-card stack-card-2" />
-          {cover?.place.imageUrl && (
-            <img className="stack-cover" src={cover.place.imageUrl} alt="" draggable={false} />
-          )}
+          {covers[2] && <img className="stack-layer stack-layer-3" src={covers[2]} alt="" draggable={false} />}
+          {covers[1] && <img className="stack-layer stack-layer-2" src={covers[1]} alt="" draggable={false} />}
+          {covers[0] && <img className="stack-cover" src={covers[0]} alt="" draggable={false} />}
           <span className="stack-cover-shade" />
           <span className="stack-badge">
             {meta.icon} {unrated.length > 0 ? `${unrated.length} new` : '✓ rated'}
+          </span>
+          <span className="stack-deck" aria-hidden>
+            {children.length}
           </span>
         </div>
         <div className="stack-info">

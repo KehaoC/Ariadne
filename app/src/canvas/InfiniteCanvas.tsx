@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDocument } from './store'
 import { CanvasNodeView } from './CanvasNodeView'
+import { placeOnCanvas } from './layout'
 import type { Node } from './document'
 
 const MIN_ZOOM = 0.2
@@ -135,6 +136,23 @@ export function InfiniteCanvas() {
     }
   }
 
+  // --- Drop from the Discover feed: pin the card into the right day column. --
+  function onDragOver(e: React.DragEvent) {
+    if (e.dataTransfer.types.includes('ariadne/place')) {
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+    }
+  }
+
+  function onDrop(e: React.DragEvent) {
+    const id = e.dataTransfer.getData('ariadne/place')
+    if (!id) return
+    e.preventDefault()
+    const rect = rootRef.current!.getBoundingClientRect()
+    const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top)
+    for (const action of placeOnCanvas(doc, id, world.x, world.y)) dispatch(action)
+  }
+
   function onPointerUp(e: React.PointerEvent) {
     const d = dragRef.current
     if (d) {
@@ -170,6 +188,8 @@ export function InfiniteCanvas() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
     >
       <div
         className="canvas-world"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAgent } from './lib/agent'
 import { ChatPanel } from './panels/ChatPanel'
 import { Onboarding } from './panels/Onboarding'
@@ -6,23 +6,24 @@ import { PhaseSwitcher } from './panels/PhaseSwitcher'
 import { PlanPanel } from './panels/PlanPanel'
 import { CheckoutSheet } from './panels/CheckoutSheet'
 import { StackOverlay } from './panels/StackOverlay'
+import { DiscoverPanel } from './panels/DiscoverPanel'
 import { InfiniteCanvas } from './canvas/InfiniteCanvas'
 import { DocumentProvider, useDocument } from './canvas/store'
 import { createDocument } from './canvas/document'
 import { tweenCamera, fitRect } from './canvas/tween'
 
 const CHAT_W = 432 // chat panel + margins
+const FEED_W = 332 // discover rail + margins
 
 /**
  * Workspace shell. The infinite canvas is the base layer; panels float above
- * it. What shows depends on the trip phase:
- *  - explore: card stacks dealt onto the canvas + chat
- *  - plan:    itinerary panel on the left + pinned places & routes on the map
- *  - detail:  itinerary + checkout sheet (pay with agent)
+ * it. Left = the recommendation feed; center = the canvas (stacks in explore,
+ * the day-column board in plan); right = the agent chat.
  */
 function Workspace() {
-  const { connected, running, messages, plan, bookings, send, updatePlan, setBookingStatus } = useAgent()
+  const { connected, running, messages, activities, plan, bookings, send, updatePlan, setBookingStatus } = useAgent()
   const { doc, dispatch, stacks, onCanvas } = useDocument()
+  const [showItinerary, setShowItinerary] = useState(false)
   const framedRef = useRef(false)
   const cancelCamRef = useRef<(() => void) | null>(null)
   const prevPhaseRef = useRef(doc.phase)
@@ -31,40 +32,40 @@ function Workspace() {
   const phase = doc.phase
   const curating = started && phase === 'explore' && stacks.length === 0
 
-  // EXPLORE: when the agent's stacks first land, glide the camera so the
-  // whole dealt row fits the free area left of the chat panel.
+  // EXPLORE: when the agent's stacks land, settle at a generous fixed zoom on
+  // the middle of the row — the outer stacks peek in from the edges, inviting
+  // a pan. Fit-to-width would shrink the cards into thumbnails.
   useEffect(() => {
     if (framedRef.current || stacks.length === 0) return
     framedRef.current = true
-    const xs = stacks.map((n) => n.x)
-    const ys = stacks.map((n) => n.y)
-    const pose = fitRect(
-      {
-        minX: Math.min(...xs) - 140,
-        maxX: Math.max(...xs) + 140,
-        minY: Math.min(...ys) - 150,
-        maxY: Math.max(...ys) + 440,
-      },
-      { width: Math.max(600, window.innerWidth - CHAT_W), height: Math.max(400, window.innerHeight - 120), pad: 110 },
-    )
+    const zoom = 0.72
+    const cy = stacks.reduce((s, n) => s + n.y, 0) / stacks.length + 30
+    const cx = stacks.reduce((s, n) => s + n.x, 0) / stacks.length
+    const freeW = Math.max(600, window.innerWidth - CHAT_W)
+    const freeH = Math.max(400, window.innerHeight - 120)
+    const pose = { zoom, x: freeW / 2 - cx * zoom, y: freeH / 2 - cy * zoom }
     cancelCamRef.current?.()
     cancelCamRef.current = tweenCamera(dispatch, doc.camera, pose, 900)
   }, [stacks, dispatch, doc.camera])
 
-  // PLAN: the agent pins must-go places and a route — reframe to show them.
+  // PLAN: the day-column board just landed — reframe to show it whole.
   useEffect(() => {
     if (prevPhaseRef.current === phase) return
     prevPhaseRef.current = phase
     if (phase === 'explore') return
-    const pinned = onCanvas.filter((n) => n.type === 'place')
-    const map = onCanvas.find((n) => n.type === 'map')
-    const targets = [...pinned, ...(map ? [map] : [])]
-    if (targets.length === 0) return
-    const xs = targets.map((n) => n.x)
-    const ys = targets.map((n) => n.y)
+    setShowItinerary(false) // canvas IS the plan; text detail stays a toggle
+    const framed = onCanvas.filter((n) => n.type === 'place' || n.type === 'text' || n.type === 'map')
+    if (framed.length === 0) return
+    const xs = framed.map((n) => n.x)
+    const ys = framed.map((n) => n.y)
     const pose = fitRect(
-      { minX: Math.min(...xs) - 320, maxX: Math.max(...xs) + 320, minY: Math.min(...ys) - 260, maxY: Math.max(...ys) + 260 },
-      { width: Math.max(600, window.innerWidth - CHAT_W - 420), height: Math.max(400, window.innerHeight - 120), pad: 90 },
+      { minX: Math.min(...xs) - 220, maxX: Math.max(...xs) + 220, minY: Math.min(...ys) - 200, maxY: Math.max(...ys) + 220 },
+      {
+        width: Math.max(600, window.innerWidth - CHAT_W - FEED_W),
+        height: Math.max(400, window.innerHeight - 120),
+        pad: 80,
+        offsetX: FEED_W,
+      },
     )
     cancelCamRef.current?.()
     cancelCamRef.current = tweenCamera(dispatch, doc.camera, pose, 900)
@@ -79,7 +80,7 @@ function Workspace() {
         <InfiniteCanvas />
 
         {curating && (
-          <div className="curating" style={{ right: CHAT_W }}>
+          <div className="curating" style={{ left: 0, right: CHAT_W }}>
             <div className="curating-row">
               {[0, 1, 2, 3, 4].map((i) => (
                 <div key={i} className="curating-card" style={{ animationDelay: `${i * 130}ms` }} />
@@ -97,14 +98,38 @@ function Workspace() {
         {started && (
           <>
             <PhaseSwitcher />
-            {(phase === 'plan' || phase === 'detail') && (
-              <aside className="float-panel float-plan">
-                <PlanPanel plan={plan} running={running} onPlanChange={updatePlan} />
+            {phase !== 'explore' && (
+              <aside className="float-panel float-feed">
+                <DiscoverPanel />
               </aside>
             )}
             <main className="float-panel float-chat">
-              <ChatPanel messages={messages} running={running} connected={connected} onSend={send} phase={phase} />
+              <ChatPanel
+                messages={messages}
+                activities={activities}
+                running={running}
+                connected={connected}
+                onSend={send}
+                phase={phase}
+              />
             </main>
+
+            {plan && (
+              <button
+                className={`itinerary-toggle${showItinerary ? ' is-on' : ''}`}
+                style={{ right: CHAT_W + 12 }}
+                onClick={() => setShowItinerary((v) => !v)}
+              >
+                🗺 Itinerary
+                <span className="itinerary-days">{plan.days.length}d</span>
+              </button>
+            )}
+            {showItinerary && plan && (
+              <aside className="float-panel float-itinerary" style={{ right: CHAT_W + 12 }}>
+                <PlanPanel plan={plan} running={running} onPlanChange={updatePlan} />
+              </aside>
+            )}
+
             <CheckoutSheet bookings={bookings} onSetStatus={setBookingStatus} phase={phase} />
             <StackOverlay onSend={send} />
           </>
@@ -116,7 +141,7 @@ function Workspace() {
 
 export default function App() {
   // Seed an empty document with a single map node anchored on Bali; the agent
-  // fills the canvas with stacks, then pinned places and routes.
+  // fills the canvas with stacks, then the day-column plan board.
   const initialDoc = useMemo(() => {
     const doc = createDocument()
     doc.camera = { x: 420, y: 300, zoom: 1 }

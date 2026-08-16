@@ -79,15 +79,23 @@ function MediaBody({ node }: { node: Node }) {
 function PlaceBody({ node }: { node: Node }) {
   if (node.type !== 'place') return null
   const p = node.place
+  const scheduled = Boolean(p.time)
   return (
-    <div className="place-body">
+    <div className={`place-body${scheduled ? ' is-scheduled' : ''}`}>
+      {p.time && <div className="place-time">{p.time}</div>}
       {p.imageUrl && (
         <img className="place-thumb" src={p.imageUrl} alt="" draggable={false} />
       )}
       <div className="place-info">
         <div className="place-name">{p.nameZh ?? p.name}</div>
-        {p.price?.level && <div className="place-price">{p.price.level}</div>}
-        {p.description && <div className="place-desc">{p.description}</div>}
+        {scheduled && p.note ? (
+          <div className="place-note">{p.note}</div>
+        ) : (
+          p.description && <div className="place-desc">{p.description}</div>
+        )}
+        {p.durationH != null && p.durationH < 24 && scheduled && (
+          <div className="place-dur">⏱ {p.durationH}h</div>
+        )}
       </div>
       <div className="place-intent-dot" data-intent={p.intent ?? ''} />
     </div>

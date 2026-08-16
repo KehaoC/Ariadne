@@ -42,10 +42,12 @@ export function tweenCamera(
 /** Fit a world-space rect into a screen-space viewport rect; returns the pose. */
 export function fitRect(
   world: { minX: number; minY: number; maxX: number; maxY: number },
-  viewport: { width: number; height: number; pad?: number },
+  viewport: { width: number; height: number; pad?: number; offsetX?: number; offsetY?: number },
   maxZoom = 1,
 ): CameraPose {
   const pad = viewport.pad ?? 120
+  const offsetX = viewport.offsetX ?? 0
+  const offsetY = viewport.offsetY ?? 0
   const w = Math.max(1, world.maxX - world.minX)
   const h = Math.max(1, world.maxY - world.minY)
   const zoom = Math.min(maxZoom, (viewport.width - pad * 2) / w, (viewport.height - pad * 2) / h)
@@ -53,7 +55,7 @@ export function fitRect(
   const cy = (world.minY + world.maxY) / 2
   return {
     zoom,
-    x: viewport.width / 2 - cx * zoom,
-    y: viewport.height / 2 - cy * zoom,
+    x: offsetX + viewport.width / 2 - cx * zoom,
+    y: offsetY + viewport.height / 2 - cy * zoom,
   }
 }

@@ -55,6 +55,21 @@ export function StackOverlay({ onSend }: { onSend: (text: string) => void }) {
   const mustCount = places.filter((p) => p.place.intent === 'must').length
   const maybeCount = places.filter((p) => p.place.intent === 'maybe').length
 
+  // The next unrated stack (left-to-right) — the flow continues there, not
+  // straight into planning.
+  const nextStack = doc.nodes
+    .filter((n) => n.type === 'stack' && n.id !== stackId)
+    .sort((a, b) => a.x - b.x)
+    .find((n) =>
+      n.type === 'stack' &&
+      n.stack.children.some((cid) => !placesById.get(cid)?.place.intent),
+    )
+  const nextLabel = nextStack?.type === 'stack' ? nextStack.stack.label : ''
+  const nextCount =
+    nextStack?.type === 'stack'
+      ? nextStack.stack.children.filter((cid) => !placesById.get(cid)?.place.intent).length
+      : 0
+
   // --- FLIP in: grow the panel out of the clicked stack's screen rect. -----
   useEffect(() => {
     if (!stackId) {
@@ -229,14 +244,30 @@ export function StackOverlay({ onSend }: { onSend: (text: string) => void }) {
 
         {done ? (
           <div className="so-done">
-            <div className="so-done-emoji">🎉</div>
-            <h3>Stack rated</h3>
+            <div className="so-done-emoji">{nextStack ? '🎯' : '🎉'}</div>
+            <h3>{stack.label} — done</h3>
             <p>❤️ {mustCount} must-go · 👀 {maybeCount} maybe · ✕ {total - mustCount - maybeCount} passed</p>
             <div className="so-done-actions">
-              <button className="so-cta" onClick={() => { closeAnimated(); onSend("I've rated the cards — let's plan the trip.") }}>
-                Start planning →
-              </button>
-              <button className="so-ghost" onClick={resetStack}>Rate again</button>
+              {nextStack ? (
+                <>
+                  <button
+                    className="so-cta"
+                    onClick={() => dispatch({ type: 'setActiveStack', stackId: nextStack.id })}
+                  >
+                    Next: {nextLabel} ({nextCount}) →
+                  </button>
+                  <button className="so-ghost" onClick={() => { closeAnimated(); onSend("I've rated the cards — let's plan the trip.") }}>
+                    Skip to planning
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="so-cta" onClick={() => { closeAnimated(); onSend("I've rated the cards — let's plan the trip.") }}>
+                    Start planning →
+                  </button>
+                  <button className="so-ghost" onClick={resetStack}>Rate again</button>
+                </>
+              )}
             </div>
           </div>
         ) : current ? (
