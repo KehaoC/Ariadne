@@ -3,7 +3,7 @@
  * and selection. Components read through context and mutate through dispatch,
  * so the same actions will later be exposed to the agent as tools.
  */
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode, type Dispatch } from 'react'
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode, type Dispatch } from 'react'
 import { createDocument, type Document, type Node, type NodeState, type Edge, type TripPhase, type PlaceIntent } from './document'
 
 // ---------------------------------------------------------------------------
@@ -176,7 +176,7 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
   // 1. POST the document (debounced) whenever it changes locally.
   // 2. Subscribe to SSE `document` broadcasts (agent mutations) and replace
   //    the local document with the authoritative version.
-  const adoptedRef = useRef(false)
+  const [adopted, setAdopted] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -192,7 +192,7 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
       } catch {
         // bridge unreachable — stay local
       } finally {
-        if (!cancelled) adoptedRef.current = true
+        if (!cancelled) setAdopted(true)
       }
     }
     void adopt()
@@ -200,7 +200,7 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
   }, [])
 
   useEffect(() => {
-    if (!adoptedRef.current) return
+    if (!adopted) return
     const timer = setTimeout(() => {
       // Strip ephemeral UI state before syncing to the bridge.
       const syncDoc = { ...doc, activeStack: null }
@@ -211,7 +211,7 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
       })
     }, 400)
     return () => clearTimeout(timer)
-  }, [doc])
+  }, [doc, adopted])
 
   useEffect(() => {
     const controller = new AbortController()

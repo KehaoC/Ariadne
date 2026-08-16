@@ -19,6 +19,13 @@
   font-style: italic;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-var.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   /* Airbnb "Rausch" coral + warm neutrals. */
@@ -60,7 +67,7 @@
 
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --font-display: 'Plus Jakarta Sans', Georgia, 'Times New Roman', 'Songti SC', serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 0.2s;
@@ -351,6 +358,18 @@ html, body, #root {
 @keyframes aur-drift-3 { to { transform: translate(-6vw, -5vh) scale(0.92); } }
 
 /* content column */
+
+/* Halftone-reveal onboarding background. */
+.ob-reveal { position: absolute; inset: 0; }
+.ob-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 0%, transparent 40%, rgba(7, 10, 20, 0.72) 100%),
+    linear-gradient(180deg, rgba(7, 10, 20, 0.55), rgba(7, 10, 20, 0.2) 40%, rgba(7, 10, 20, 0.66));
+  pointer-events: none;
+}
+
 .ob-content {
   position: relative;
   z-index: 2;
@@ -381,21 +400,18 @@ html, body, #root {
   box-shadow: 0 0 12px #ff6b8a;
 }
 .ob-title {
-  margin: 18px 0 0;
-  font-size: clamp(46px, 6.4vw, 84px);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.04;
-  animation: ob-rise 0.7s var(--ease-out) 0.08s both;
-}
-.ob-title em {
+  margin: 22px 0 0;
   font-family: var(--font-display);
-  font-style: italic;
+  font-size: clamp(72px, 11vw, 150px);
   font-weight: 500;
-  background: linear-gradient(120deg, #ffd166, #ff8e6e 55%, #f472b6);
+  letter-spacing: 0.18em;
+  line-height: 0.95;
+  animation: ob-rise 0.8s var(--ease-out) 0.08s both;
+  background: linear-gradient(180deg, #ffffff 20%, rgba(255, 255, 255, 0.55) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  font-variation-settings: 'opsz' 120;
 }
 .ob-sub {
   margin: 20px 0 0;
@@ -1514,6 +1530,7 @@ html, body, #root {
 
 /* ============================ round-2 flow rework ============================ */
 
+
 /* Left rail: the recommendation feed. */
 .float-feed {
   left: 16px;
@@ -1539,59 +1556,76 @@ html, body, #root {
   padding: 2px 9px;
   border-radius: 999px;
 }
-.discover-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 16px; }
+.discover-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 18px;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.discover-scroll::-webkit-scrollbar { display: none; }
 .discover-empty { color: var(--text-tertiary); padding: 26px 10px; text-align: center; font-size: 13px; line-height: 1.7; }
 .discover-empty-hint { font-size: 12px; opacity: 0.75; }
 .discover-section {
-  margin: 12px 4px 8px;
+  margin: 14px 4px 10px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-caption);
+  scroll-snap-align: start;
 }
 .discover-section:first-child { margin-top: 4px; }
 
 .discover-card {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px;
-  margin-bottom: 8px;
-  border-radius: 14px;
+  flex-direction: column;
+  margin-bottom: 14px;
+  border-radius: 18px;
   border: 1px solid var(--border-l2);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
   cursor: grab;
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-  animation: day-in 0.4s var(--ease-out) both;
-}
-.discover-card:hover {
-  border-color: var(--border-l3);
+  scroll-snap-align: start;
   box-shadow: var(--shadow);
-  transform: translateY(-1px);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  animation: day-in 0.45s var(--ease-out) both;
 }
+.discover-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .discover-card:active { cursor: grabbing; }
-.discover-thumb {
-  position: relative;
-  width: 62px;
-  height: 62px;
-  border-radius: 10px;
-  overflow: visible;
-  flex: none;
+
+.discover-hero { position: relative; height: 208px; overflow: hidden; flex: none; }
+.discover-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.discover-hero-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 9, 18, 0.26), transparent 30%, transparent 62%, rgba(6, 9, 18, 0.3));
+  pointer-events: none;
 }
-.discover-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-  display: block;
+.discover-heart {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-secondary);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
+.discover-heart:hover { transform: scale(1.1); }
+.discover-heart.is-saved { color: #fff; background: var(--accent); animation: chip-pop 0.3s var(--ease-out); }
 .discover-intent {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
+  top: 14px;
+  left: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 2px solid #fff;
   opacity: 0;
@@ -1600,52 +1634,53 @@ html, body, #root {
 }
 .discover-intent[data-intent='must'] { opacity: 1; transform: scale(1); background: #ff385c; }
 .discover-intent[data-intent='maybe'] { opacity: 1; transform: scale(1); background: #f59e0b; }
-.discover-body { flex: 1; min-width: 0; }
+
+.discover-content { padding: 13px 14px 14px; }
 .discover-name {
-  font-weight: 650;
-  font-size: 13.5px;
-  line-height: 1.3;
+  font-weight: 700;
+  font-size: 15.5px;
+  line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.discover-meta {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--text-caption);
+.discover-meta { margin-top: 4px; font-size: 11.5px; color: var(--text-caption); }
+.discover-desc {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-tertiary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .discover-reason {
   display: inline-block;
-  margin-top: 4px;
-  padding: 2px 8px;
+  margin-top: 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 650;
 }
-.discover-add {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--border-l2);
-  background: #fff;
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-}
-.discover-add:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+.discover-add-full {
+  display: block;
+  width: 100%;
+  margin-top: 11px;
+  padding: 10px;
+  border: none;
+  border-radius: 11px;
+  background: var(--bluish-900);
   color: #fff;
-  transform: scale(1.08);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
+.discover-add-full:hover { background: var(--bluish-1000); transform: translateY(-1px); }
 
 /* Bigger stack nodes with a real photo pile. */
 .canvas-node-stack { width: 380px; }
@@ -1820,3 +1855,180 @@ html, body, #root {
   from { opacity: 0; transform: translateX(24px); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+/* ============================ round-3: map node ============================ */
+.canvas-node-map { display: flex; flex-direction: column; }
+.map-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--border-l2);
+  cursor: grab;
+  user-select: none;
+  border-radius: 16px 16px 0 0;
+  flex: none;
+}
+.map-handle:active { cursor: grabbing; }
+.map-handle-title { font-weight: 700; font-size: 13px; }
+.map-handle-hint { font-size: 10.5px; color: var(--text-caption); }
+.map-surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
+}
+.map-surface .leaflet-container { font-family: inherit; border-radius: 0 0 16px 16px; }
+.map-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-l2);
+}
+.map-controls button {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-l1);
+}
+.map-controls button:last-child { border-bottom: none; }
+.map-controls button:hover { background: var(--accent-softer); color: var(--accent); }
+
+/* Canvas connective tissue: arrows + leg tags. */
+.edge-layer { pointer-events: none; }
+.edge-layer path { animation: route-in 0.8s var(--ease-out) both; }
+
+/* ============================ round-3: chat markdown + tool rows ============================ */
+.md { font-size: 14px; line-height: 1.65; }
+.md-p { margin: 0 0 6px; }
+.md-p:last-child { margin-bottom: 0; }
+.md-heading { margin: 6px 0 4px; font-size: 14.5px; font-weight: 700; }
+.md-heading:first-child { margin-top: 0; }
+.md-list { margin: 0 0 6px; padding-left: 20px; }
+.md-list li { margin: 2px 0; }
+.md-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  background: var(--bluish-100);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.md-link { color: var(--accent); text-decoration: none; font-weight: 550; }
+.md-link:hover { text-decoration: underline; }
+
+/* Tool calls: distinct from chat bubbles — a compact status strip. */
+.chat-activities {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 4px;
+  animation: msg-in 0.25s var(--ease-out);
+}
+.chat-act {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-l3);
+  background: var(--accent-softer);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.chat-act.is-done { opacity: 0.66; border-style: solid; border-color: var(--border-l2); }
+.chat-act-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--ok);
+  flex: none;
+}
+.chat-act-spin {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+}
+.chat-act-label { font-weight: 600; }
+.chat-act-tool {
+  margin-left: auto;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text-caption);
+  background: rgba(255, 255, 255, 0.7);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+/* ============================ new trip button ============================ */
+.newtrip-btn {
+  position: absolute;
+  top: 20px;
+  left: 18px;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border-l2);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur) var(--ease), color var(--dur-fast) var(--ease);
+  animation: panel-in 0.5s var(--ease-out);
+}
+.newtrip-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
+  color: var(--accent);
+}
+.newtrip-btn span { font-size: 15px; line-height: 1; }
+
+/* Map resize handle (bottom-right corner). */
+.map-resize {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--border-l2);
+  color: var(--text-caption);
+  cursor: nwse-resize;
+  box-shadow: var(--shadow);
+  transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.map-resize:hover { color: var(--accent); transform: scale(1.1); }

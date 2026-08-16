@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AccordionGallery from './AccordionGallery'
+import HalftoneReveal from './HalftoneReveal'
 
 const SUGGESTIONS = [
   { icon: '🌋', label: 'Bali', prompt: 'I want to go to Bali' },
@@ -44,20 +45,29 @@ export function Onboarding({
 
   return (
     <div className={`ob${leaving ? ' is-leaving' : ''}`}>
-      <div className="ob-aurora" aria-hidden>
-        <span className="aur aur-1" />
-        <span className="aur aur-2" />
-        <span className="aur aur-3" />
+      {/* Halftone-reveal background: a black-and-white riso print of
+          Kelingking that sharpens into the real photo under the cursor. */}
+      <div className="ob-reveal" aria-hidden>
+        <HalftoneReveal
+          src="/media/places/exp-kelingking.jpg"
+          mode="mono"
+          inkColor="#f2efe9"
+          paperColor="#0b0e14"
+          dotDensity={54}
+          angle={30}
+          revealRadius={0.3}
+          edge={0.75}
+          borderRadius="0px"
+        />
       </div>
+      <div className="ob-scrim" aria-hidden />
 
       <div className="ob-content">
         <div className="ob-eyebrow">
           <span className="ob-eyebrow-dot" />
-          ARIADNE · TRAVEL, DESIGNED WITH AN AGENT
+          TRAVEL, DESIGNED WITH AN AGENT
         </div>
-        <h1 className="ob-title">
-          Where to, <em>next?</em>
-        </h1>
+        <h1 className="ob-title">ARIADNE</h1>
         <p className="ob-sub">
           Name a destination and the agent lays out five stacks of cards on your
           canvas — experiences, sights, food, stays and more. Explore, plan and

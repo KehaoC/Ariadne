@@ -22,7 +22,9 @@ interface FeedItem {
   priceLabel?: string
   durationH?: number
   imageUrl?: string
+  description?: string
   intent?: 'must' | 'maybe' | 'pass'
+  saved: boolean
   reason: string | null
   score: number
   inDoc: boolean
@@ -32,12 +34,11 @@ function priceLabelOf(p?: { amount?: number; currency?: string; level?: string }
   return p?.amount ? `~${Math.round(p.amount / 1000)}k ${p.currency}` : p?.level
 }
 
-/** Materialize a catalog entry as a candidate place node (agent dedupes by id). */
-function nodeFromCatalog(c: CatalogPlaceLite): PlaceNode {
+function nodeFromCatalog(c: CatalogPlaceLite, saved = false): PlaceNode {
   return {
     id: c.id,
     type: 'place',
-    state: 'candidate',
+    state: saved ? 'saved' : 'candidate',
     source: 'feed',
     x: 0,
     y: 0,
@@ -59,10 +60,9 @@ function nodeFromCatalog(c: CatalogPlaceLite): PlaceNode {
 }
 
 /**
- * The left rail is the recommendation system: every rating shapes what
- * surfaces here — including catalog places the stacks never dealt. Drag any
- * card straight onto the canvas (it snaps into a day column in plan phase),
- * or tap ＋ to pin it.
+ * The left rail is the recommendation system — a vertical feed of full-bleed
+ * cards (one-and-a-half visible, scroll-snapped). Every rating shapes what
+ * surfaces; ♡ saves, "Add to workspace" pins a card straight into a day column.
  */
 export function DiscoverPanel() {
   const { doc, dispatch } = useDocument()
@@ -81,11 +81,10 @@ export function DiscoverPanel() {
       .catch(() => {})
   }, [])
 
-  const { picks, unrated } = useMemo(() => {
+  const { saved, picks, unrated } = useMemo(() => {
     const places = doc.nodes.filter((n): n is PlaceNode => n.type === 'place')
     const rated = places.filter((p) => p.place.intent === 'must' || p.place.intent === 'maybe')
 
-    // Preference signals from the user's ratings.
     const cat = new Map<string, number>()
     const area = new Map<string, number>()
     const tag = new Map<string, number>()
@@ -100,15 +99,11 @@ export function DiscoverPanel() {
     }
 
     const inDocIds = new Set(places.map((p) => p.id))
-    const items: FeedItem[] = []
-
-    for (const p of places) {
-      if (p.state === 'on-canvas' || p.place.intent === 'pass') continue
-      if (!p.place.intent) continue // unrated stack cards render in the second section
+    const toItem = (p: PlaceNode): FeedItem => {
       const catScore = cat.get(p.place.category) ?? 0
       const areaScore = area.get(p.place.area ?? '') ?? 0
       const tagScore = (p.place.tags ?? []).reduce((s, t) => s + (tag.get(t) ?? 0), 0)
-      items.push({
+      return {
         id: p.id,
         name: p.place.name,
         nameZh: p.place.nameZh,
@@ -116,7 +111,9 @@ export function DiscoverPanel() {
         priceLabel: priceLabelOf(p.place.price),
         durationH: p.place.durationH,
         imageUrl: p.place.imageUrl,
+        description: p.place.description,
         intent: p.place.intent,
+        saved: p.state === 'saved',
         reason:
           p.place.intent === 'must'
             ? 'Your must-go'
@@ -127,8 +124,17 @@ export function DiscoverPanel() {
                 : null,
         score: catScore + areaScore * 1.2 + tagScore,
         inDoc: true,
-      })
+      }
     }
+
+    const savedItems = places
+      .filter((p) => p.state === 'saved' && p.place.intent !== 'pass')
+      .map(toItem)
+
+    const picked = places
+      .filter((p) => p.state !== 'on-canvas' && p.state !== 'saved' && p.place.intent && p.place.intent !== 'pass')
+      .map(toItem)
+      .sort((a, b) => b.score - a.score)
 
     // Catalog-only discoveries: never dealt into a stack, never rated.
     for (const c of catalog) {
@@ -137,7 +143,7 @@ export function DiscoverPanel() {
       const areaScore = area.get(c.area ?? '') ?? 0
       const tagScore = (c.tags ?? []).reduce((s, t) => s + (tag.get(t) ?? 0), 0)
       const topArea = c.area && (area.get(c.area) ?? 0) > 0 ? c.area : null
-      items.push({
+      picked.push({
         id: c.id,
         name: c.name,
         nameZh: c.nameZh,
@@ -145,16 +151,17 @@ export function DiscoverPanel() {
         priceLabel: priceLabelOf(c.price),
         durationH: c.durationH,
         imageUrl: c.image,
+        description: c.description,
+        saved: false,
         reason: topArea ? `You ❤️ ${topArea}` : catScore > 0 ? `More ${CATEGORY_LABEL[c.category] ?? 'picks'} you like` : 'New for you',
         score: catScore + areaScore * 1.2 + tagScore,
         inDoc: false,
       })
     }
-
-    items.sort((a, b) => b.score - a.score)
+    picked.sort((a, b) => b.score - a.score)
 
     const pending: FeedItem[] = places
-      .filter((p) => p.state !== 'on-canvas' && !p.place.intent)
+      .filter((p) => p.state !== 'on-canvas' && p.state !== 'saved' && !p.place.intent)
       .map((p) => ({
         id: p.id,
         name: p.place.name,
@@ -163,25 +170,32 @@ export function DiscoverPanel() {
         priceLabel: priceLabelOf(p.place.price),
         durationH: p.place.durationH,
         imageUrl: p.place.imageUrl,
+        description: p.place.description,
+        saved: false,
         reason: null,
         score: 0,
         inDoc: true,
       }))
 
-    return { picks: items, unrated: pending }
+    return { saved: savedItems, picks: picked, unrated: pending }
   }, [doc.nodes, catalog])
 
-  /** Ensure a catalog-only item exists as a node before placing it. */
-  function ensureNode(item: FeedItem) {
+  function ensureNode(item: FeedItem, asSaved = false) {
     if (item.inDoc) return
     const c = getCatalogPlace(item.id)
-    if (c) dispatch({ type: 'addNode', node: nodeFromCatalog(c) })
+    if (c) dispatch({ type: 'addNode', node: nodeFromCatalog(c, asSaved) })
+  }
+
+  function toggleSave(item: FeedItem) {
+    if (!item.inDoc) {
+      ensureNode(item, true)
+      return
+    }
+    dispatch({ type: 'setNodeState', id: item.id, state: item.saved ? 'candidate' : 'saved' })
   }
 
   function add(item: FeedItem) {
     ensureNode(item)
-    // Place against the freshest document on the next tick (the addNode above
-    // must land first for catalog-only items).
     setTimeout(() => {
       for (const action of placeOnCanvas(docRef.current, item.id)) dispatch(action)
     }, 0)
@@ -193,27 +207,36 @@ export function DiscoverPanel() {
     e.dataTransfer.effectAllowed = 'copy'
   }
 
-  const empty = picks.length === 0 && unrated.length === 0
+  const empty = saved.length === 0 && picks.length === 0 && unrated.length === 0
 
   return (
     <div className="discover">
       <header className="discover-header">
         <span className="discover-title">For you</span>
-        <span className="discover-count">{picks.length + unrated.length}</span>
+        <span className="discover-count">{saved.length + picks.length + unrated.length}</span>
       </header>
       <div className="discover-scroll">
         {empty && (
           <div className="discover-empty">
             <p>Cards the agent deals — and the ones you love — pool here.</p>
-            <p className="discover-empty-hint">Drag any card onto the canvas, or tap ＋ to pin it into the plan.</p>
+            <p className="discover-empty-hint">Swipe down for more, ♡ to save, or add one to the workspace.</p>
           </div>
+        )}
+
+        {saved.length > 0 && (
+          <>
+            <div className="discover-section">Saved</div>
+            {saved.map((item) => (
+              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
+            ))}
+          </>
         )}
 
         {picks.length > 0 && (
           <>
             <div className="discover-section">Picked for you</div>
             {picks.map((item) => (
-              <FeedCard key={item.id} item={item} onAdd={() => add(item)} onDragStart={onDragStart} />
+              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
             ))}
           </>
         )}
@@ -222,7 +245,7 @@ export function DiscoverPanel() {
           <>
             <div className="discover-section">Still in your stacks</div>
             {unrated.map((item) => (
-              <FeedCard key={item.id} item={item} onAdd={() => add(item)} onDragStart={onDragStart} />
+              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
             ))}
           </>
         )}
@@ -233,36 +256,38 @@ export function DiscoverPanel() {
 
 function FeedCard({
   item,
+  onSave,
   onAdd,
   onDragStart,
 }: {
   item: FeedItem
+  onSave: () => void
   onAdd: () => void
   onDragStart: (e: React.DragEvent, item: FeedItem) => void
 }) {
   return (
-    <div
-      className="discover-card"
-      draggable
-      onDragStart={(e) => onDragStart(e, item)}
-      title="Drag onto the canvas"
-    >
-      <div className="discover-thumb">
+    <div className="discover-card" draggable onDragStart={(e) => onDragStart(e, item)}>
+      <div className="discover-hero">
         {item.imageUrl && <img src={item.imageUrl} alt="" draggable={false} />}
-        <span className="discover-intent" data-intent={item.intent ?? ''} />
+        <div className="discover-hero-shade" />
+        <button className={`discover-heart${item.saved ? ' is-saved' : ''}`} onClick={onSave} title={item.saved ? 'Unsave' : 'Save'}>
+          {item.saved ? '♥' : '♡'}
+        </button>
+        {item.intent && <span className="discover-intent" data-intent={item.intent} />}
       </div>
-      <div className="discover-body">
+      <div className="discover-content">
         <div className="discover-name">{item.nameZh ?? item.name}</div>
         <div className="discover-meta">
           {[item.area, item.priceLabel, item.durationH != null && item.durationH < 24 ? `${item.durationH}h` : null]
             .filter(Boolean)
             .join(' · ')}
         </div>
+        {item.description && <div className="discover-desc">{item.description}</div>}
         {item.reason && <div className="discover-reason">{item.reason}</div>}
+        <button className="discover-add-full" onClick={onAdd}>
+          Add to workspace
+        </button>
       </div>
-      <button className="discover-add" onClick={onAdd} title="Pin to canvas">
-        ＋
-      </button>
     </div>
   )
 }

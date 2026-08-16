@@ -32,6 +32,12 @@ function Workspace() {
   const phase = doc.phase
   const curating = started && phase === 'explore' && stacks.length === 0
 
+  async function newTrip() {
+    if (!window.confirm('Start a new trip? This clears the current canvas and chat.')) return
+    await fetch('/api/reset', { method: 'POST' })
+    // The bridge broadcasts `reset`; the page reloads itself in agent.ts.
+  }
+
   // EXPLORE: when the agent's stacks land, settle at a generous fixed zoom on
   // the middle of the row — the outer stacks peek in from the edges, inviting
   // a pan. Fit-to-width would shrink the cards into thumbnails.
@@ -98,6 +104,9 @@ function Workspace() {
         {started && (
           <>
             <PhaseSwitcher />
+            <button className="newtrip-btn" onClick={newTrip} title="Start a new trip">
+              <span>＋</span> New trip
+            </button>
             {phase !== 'explore' && (
               <aside className="float-panel float-feed">
                 <DiscoverPanel />

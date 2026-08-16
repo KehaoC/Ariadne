@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDocument } from './store'
 import { CanvasNodeView } from './CanvasNodeView'
+import { EdgeLayer } from './EdgeLayer'
 import { placeOnCanvas } from './layout'
 import type { Node } from './document'
 
@@ -198,6 +199,7 @@ export function InfiniteCanvas() {
           transformOrigin: '0 0',
         }}
       >
+        <EdgeLayer />
         {onCanvas.map((node, i) => (
           <CanvasNodeView
             key={node.id}

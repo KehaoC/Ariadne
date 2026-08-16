@@ -109,6 +109,11 @@ export function useAgent(): AgentState {
     }
 
     function handleEvent(evt: BridgeEvent) {
+      if (evt.kind === 'reset') {
+        // The bridge respawned a fresh agent session for a new trip.
+        window.location.reload()
+        return
+      }
       if (evt.kind === 'ui-state') {
         // Another tab (or the agent's own write-back) changed the UI state.
         setPlan(evt.plan)

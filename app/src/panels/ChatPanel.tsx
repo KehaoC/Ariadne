@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../types'
 import type { ToolActivity } from '../lib/agent'
+import { Markdown } from '../lib/markdown'
 import type { TripPhase } from '../canvas/document'
 
 /** Contextual quick replies nudging the demo through the loop. */
@@ -57,15 +58,20 @@ export function ChatPanel({
       <div className="chat-messages">
         {messages.map((m) => (
           <div key={m.id} className={`chat-msg chat-msg-${m.role}`}>
-            <div className="chat-bubble">{m.text || (m.streaming ? '…' : '')}</div>
+            <div className="chat-bubble">
+              {m.role === 'assistant' ? <Markdown text={m.text || (m.streaming ? '…' : '')} /> : (m.text || (m.streaming ? '…' : ''))}
+            </div>
           </div>
         ))}
         {activities.length > 0 && (
           <div className="chat-activities">
             {activities.map((a) => (
               <div key={a.id} className={`chat-act is-${a.status}`}>
-                <span className="chat-act-icon">{a.status === 'done' ? '✓' : <span className="chat-act-spin" />}</span>
+                <span className="chat-act-icon">
+                  {a.status === 'done' ? '✓' : <span className="chat-act-spin" />}
+                </span>
                 <span className="chat-act-label">{a.label}{a.status === 'running' ? '…' : ''}</span>
+                <code className="chat-act-tool">{a.name}</code>
               </div>
             ))}
           </div>

@@ -147,18 +147,33 @@ function setBookingStatus(id, status) {
 // Runtime subprocess + JSON-RPC
 // ---------------------------------------------------------------------------
 
-const child = spawn(process.execPath, [HARNESS_BIN, TRAVEL_CORDIS], {
-  stdio: ['pipe', 'pipe', 'pipe'],
-  env: { ...process.env, DSH_SESSION_ROOT: SESSION_ROOT },
-})
-
+let child = null
 const decoder = new StringDecoder('utf8')
 let stdinBuf = ''
 let stderrTail = ''
 const pending = new Map()
 let nextId = 1
+let sessionId = randomUUID()
+let initialized = false
+let initializePromise = null
 
-child.stdout.on('data', (chunk) => {
+function startRuntime() {
+  if (child && child.exitCode === null) child.kill('SIGKILL')
+  stdinBuf = ''
+  sessionId = randomUUID()
+  initialized = false
+  child = spawn(process.execPath, [HARNESS_BIN, TRAVEL_CORDIS], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, DSH_SESSION_ROOT: SESSION_ROOT },
+  })
+  wireChild(child)
+  initializePromise = request('initialize', { cwd: WORKSPACE, provider: PROVIDER, model: MODEL })
+    .then(() => { initialized = true })
+  initializePromise.catch((err) => console.error('[bridge] initialize failed:', err.message))
+}
+
+function wireChild(c) {
+  c.stdout.on('data', (chunk) => {
   stdinBuf += decoder.write(chunk)
   let idx
   while ((idx = stdinBuf.indexOf('\n')) >= 0) {
@@ -196,20 +211,21 @@ child.stdout.on('data', (chunk) => {
   }
 })
 
-child.stdout.on('end', () => broadcast({ kind: 'child-closed' }))
-child.stderr.on('data', (chunk) => {
-  stderrTail = (stderrTail + String(chunk)).slice(-4000)
-})
-child.on('exit', (code, signal) => {
-  console.error(`[bridge] runtime exited code=${code} signal=${signal}`)
-  broadcast({ kind: 'child-closed', code, signal })
-  for (const { reject } of pending.values()) reject(new Error('runtime exited'))
-  pending.clear()
-})
+  c.stdout.on('end', () => broadcast({ kind: 'child-closed' }))
+  c.stderr.on('data', (chunk) => {
+    stderrTail = (stderrTail + String(chunk)).slice(-4000)
+  })
+  c.on('exit', (code, signal) => {
+    console.error(`[bridge] runtime exited code=${code} signal=${signal}`)
+    broadcast({ kind: 'child-closed', code, signal })
+    for (const { reject } of pending.values()) reject(new Error('runtime exited'))
+    pending.clear()
+  })
+}
 
 function request(method, params, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
-    if (child.exitCode !== null) { reject(new Error('runtime not running')); return }
+    if (!child || child.exitCode !== null) { reject(new Error('runtime not running')); return }
     const id = nextId++
     const timer = setTimeout(() => {
       if (pending.delete(id)) reject(new Error(`request timeout: ${method}`))
@@ -233,10 +249,7 @@ function broadcast(payload) {
 // Session lifecycle
 // ---------------------------------------------------------------------------
 
-let sessionId = randomUUID()
-let initialized = false
-const initializePromise = request('initialize', { cwd: WORKSPACE, provider: PROVIDER, model: MODEL })
-  .then(() => { initialized = true })
+startRuntime()
 
 // ---------------------------------------------------------------------------
 // HTTP server
@@ -314,6 +327,19 @@ const server = createServer(async (req, res) => {
     })
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ ok: true, plan: uiState.plan, updatedAt: uiState.updatedAt }))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/reset') {
+    // New trip: wipe every surface and respawn the agent with a fresh session.
+    documentSnapshot = null
+    saveUiState({ plan: null, updatedAt: null })
+    bookingsState = { items: [], updatedAt: null }
+    persistBookings()
+    startRuntime()
+    broadcast({ kind: 'reset' })
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, sessionId }))
     return
   }
 

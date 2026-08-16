@@ -80,6 +80,7 @@ export type BridgeEvent =
   | { kind: 'ui-state'; plan: TravelPlan | null; updatedAt: string | null }
   | { kind: 'bookings'; items: import('./lib/agent').BookingItem[]; updatedAt: string | null }
   | { kind: 'document'; document: unknown }
+  | { kind: 'reset' }
   | { kind: 'child-closed'; code?: number | null; signal?: string | null }
 
 /** A chat bubble shown in the right panel. */
