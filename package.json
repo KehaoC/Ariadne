@@ -1,0 +1,16 @@
+{
+  "name": "ariadne",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ariadne: React frontend + Node bridge driving a deepseek-harness travel agent.",
+  "scripts": {
+    "dev": "concurrently -n bridge,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "node --env-file=.env server/bridge.mjs",
+    "dev:web": "npm --prefix app run dev",
+    "build": "npm --prefix app run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

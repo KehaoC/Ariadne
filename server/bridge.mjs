@@ -1,0 +1,244 @@
+/**
+ * Travel Planning Agent bridge.
+ *
+ * Spawns the `dsh-jsonrpc-agent` runtime (a deepseek-harness composition) as a
+ * child process and speaks newline-delimited JSON-RPC 2.0 over its stdio —
+ * the exact wire protocol implemented by @deepseek-ai/dsh-sdk-jsonrpc-server.
+ * A tiny HTTP server exposes two endpoints to the browser:
+ *
+ *   GET  /api/stream    Server-Sent Events: every `session.event` and
+ *                       `session.status` notification, forwarded verbatim.
+ *   POST /api/message   { text } -> enqueue one user prompt on the session.
+ *   GET  /api/health    { ok, sessionId, childAlive }
+ *   GET  /api/ui-state  Current UI state (the plan the user last edited).
+ *   POST /api/ui-state  Replace the UI state; also broadcast it so every
+ *                       open page stays in sync.
+ *
+ * No third-party dependencies: child_process + http + crypto + fs are built in.
+ */
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { randomUUID } from 'node:crypto'
+import { StringDecoder } from 'node:string_decoder'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const PORT = Number(process.env.PORT ?? 8899)
+const HARNESS_BIN = process.env.HARNESS_BIN
+const TRAVEL_CORDIS = process.env.TRAVEL_CORDIS
+const MODEL = process.env.DSH_MODEL ?? 'deepseek-v4-flash'
+const PROVIDER = process.env.DSH_PROVIDER ?? 'deepseek-official'
+const SESSION_ROOT = process.env.DSH_SESSION_ROOT ?? './.sessions'
+const WORKSPACE = process.env.DSH_CWD ?? process.cwd()
+const STATE_DIR = process.env.UI_STATE_DIR ?? join(fileURLToPath(new URL('.', import.meta.url)), '.ui-state')
+
+if (!HARNESS_BIN || !TRAVEL_CORDIS) {
+  console.error('bridge: HARNESS_BIN and TRAVEL_CORDIS must be set (see .env.example)')
+  process.exit(1)
+}
+
+// ---------------------------------------------------------------------------
+// UI state store: a single JSON document, persisted to a file so edits survive
+// restarts. The bridge is the single source of truth for the UI state.
+// ---------------------------------------------------------------------------
+
+mkdirSync(STATE_DIR, { recursive: true })
+const STATE_FILE = join(STATE_DIR, 'ui-state.json')
+const STATE_TMP = STATE_FILE + '.tmp'
+
+let uiState = { plan: null, updatedAt: null }
+if (existsSync(STATE_FILE)) {
+  try {
+    const parsed = JSON.parse(readFileSync(STATE_FILE, 'utf8'))
+    if (parsed && typeof parsed === 'object') uiState = { plan: parsed.plan ?? null, updatedAt: parsed.updatedAt ?? null }
+  } catch (err) {
+    console.error('[bridge] failed to load ui-state, starting fresh:', err.message)
+  }
+}
+
+function saveUiState(state) {
+  uiState = state
+  // Atomic-ish write: tmp then rename, so a crash never leaves a torn file.
+  writeFileSync(STATE_TMP, JSON.stringify({ plan: uiState.plan, updatedAt: uiState.updatedAt }))
+  renameSync(STATE_TMP, STATE_FILE)
+  broadcast({ kind: 'ui-state', plan: uiState.plan, updatedAt: uiState.updatedAt })
+}
+
+// ---------------------------------------------------------------------------
+// Runtime subprocess + JSON-RPC
+// ---------------------------------------------------------------------------
+
+const child = spawn(process.execPath, [HARNESS_BIN, TRAVEL_CORDIS], {
+  stdio: ['pipe', 'pipe', 'pipe'],
+  env: { ...process.env, DSH_SESSION_ROOT: SESSION_ROOT },
+})
+
+const decoder = new StringDecoder('utf8')
+let stdinBuf = ''
+let stderrTail = ''
+const pending = new Map()
+let nextId = 1
+
+child.stdout.on('data', (chunk) => {
+  stdinBuf += decoder.write(chunk)
+  let idx
+  while ((idx = stdinBuf.indexOf('\n')) >= 0) {
+    const line = stdinBuf.slice(0, idx).trim()
+    stdinBuf = stdinBuf.slice(idx + 1)
+    if (!line) continue
+    let msg
+    try { msg = JSON.parse(line) } catch { continue }
+    if (msg.method && msg.id === undefined) {
+      // Server -> client notification
+      if (msg.method === 'session.event') {
+        broadcast({ kind: 'event', ...msg.params })
+      } else if (msg.method === 'session.status') {
+        broadcast({ kind: 'status', ...msg.params })
+      }
+    } else if (msg.id !== undefined && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id)
+      pending.delete(msg.id)
+      if (msg.error) reject(new Error(msg.error.message ?? 'JSON-RPC error'))
+      else resolve(msg.result)
+    }
+  }
+})
+
+child.stdout.on('end', () => broadcast({ kind: 'child-closed' }))
+child.stderr.on('data', (chunk) => {
+  stderrTail = (stderrTail + String(chunk)).slice(-4000)
+})
+child.on('exit', (code, signal) => {
+  console.error(`[bridge] runtime exited code=${code} signal=${signal}`)
+  broadcast({ kind: 'child-closed', code, signal })
+  for (const { reject } of pending.values()) reject(new Error('runtime exited'))
+  pending.clear()
+})
+
+function request(method, params, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    if (child.exitCode !== null) { reject(new Error('runtime not running')); return }
+    const id = nextId++
+    const timer = setTimeout(() => {
+      if (pending.delete(id)) reject(new Error(`request timeout: ${method}`))
+    }, timeoutMs)
+    pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v) }, reject: (e) => { clearTimeout(timer); reject(e) } })
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  })
+}
+
+// ---------------------------------------------------------------------------
+// SSE fan-out
+// ---------------------------------------------------------------------------
+
+const clients = new Set()
+function broadcast(payload) {
+  const frame = `data: ${JSON.stringify(payload)}\n\n`
+  for (const res of clients) res.write(frame)
+}
+
+// ---------------------------------------------------------------------------
+// Session lifecycle
+// ---------------------------------------------------------------------------
+
+let sessionId = randomUUID()
+let initialized = false
+const initializePromise = request('initialize', { cwd: WORKSPACE, provider: PROVIDER, model: MODEL })
+  .then(() => { initialized = true })
+
+// ---------------------------------------------------------------------------
+// HTTP server
+// ---------------------------------------------------------------------------
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`)
+
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: initialized, sessionId, childAlive: child.exitCode === null }))
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/stream') {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    })
+    res.write(': connected\n\n')
+    clients.add(res)
+    req.on('close', () => clients.delete(res))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/message') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    let text
+    try { text = JSON.parse(body).text } catch { text = '' }
+    if (typeof text !== 'string' || text.trim() === '') {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'text is required' }))
+      return
+    }
+    try {
+      await initializePromise
+      const result = await request('session/prompt', {
+        sessionId,
+        contentBlocks: [{ type: 'text', text }],
+      })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true, messageId: result.messageId }))
+    } catch (err) {
+      console.error('[bridge] prompt failed:', err.message)
+      res.writeHead(500, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: err.message }))
+    }
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/ui-state') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ plan: uiState.plan, updatedAt: uiState.updatedAt }))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/ui-state') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    let incoming
+    try { incoming = JSON.parse(body) } catch { incoming = null }
+    if (!incoming || typeof incoming !== 'object') {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'invalid body' }))
+      return
+    }
+    saveUiState({
+      plan: incoming.plan ?? null,
+      updatedAt: incoming.updatedAt ?? new Date().toISOString(),
+    })
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, plan: uiState.plan, updatedAt: uiState.updatedAt }))
+    return
+  }
+
+  res.writeHead(404, { 'content-type': 'application/json' })
+  res.end(JSON.stringify({ error: 'not found' }))
+})
+
+server.listen(PORT, () => {
+  console.log(`[bridge] listening on http://127.0.0.1:${PORT}`)
+  console.log(`[bridge] model=${PROVIDER}/${MODEL} session=${sessionId}`)
+  console.log(`[bridge] runtime bin: ${HARNESS_BIN}`)
+})
+
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)
+
+async function shutdown() {
+  try { await request('shutdown', undefined, 5000) } catch {}
+  child.stdin.end()
+  setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL') }, 3000)
+  process.exit(0)
+}

@@ -1,0 +1,11 @@
+{
+  "name": "ariadne-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ariadne bridge: connects the web UI to a deepseek-harness JSON-RPC runtime subprocess.",
+  "scripts": {
+    "dev": "node --env-file=../.env bridge.mjs",
+    "start": "node --env-file=../.env bridge.mjs"
+  }
+}
