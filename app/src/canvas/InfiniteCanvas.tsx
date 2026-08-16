@@ -32,8 +32,10 @@ export function InfiniteCanvas() {
 
   // Entrance rhythm: cards appear one at a time. Day headers frame the board
   // first; places fill column-by-column, top-to-bottom; stacks deal left-right.
+  // A just-focused (selected) card pops immediately instead of queuing.
   const spawnDelay = useMemo(() => {
     const map = new Map<string, number>()
+    const sel = new Set(doc.selection)
     const stacks = onCanvas.filter((n) => n.type === 'stack').sort((a, b) => a.x - b.x)
     stacks.forEach((n, i) => map.set(n.id, i * 130))
     for (const n of onCanvas) {
@@ -43,9 +45,9 @@ export function InfiniteCanvas() {
     const places = onCanvas
       .filter((n) => n.type === 'place')
       .sort((a, b) => (a.x === b.x ? a.y - b.y : a.x - b.x))
-    places.forEach((n, i) => map.set(n.id, 120 + i * 200))
+    places.forEach((n, i) => map.set(n.id, sel.has(n.id) ? 0 : 120 + i * 200))
     return map
-  }, [onCanvas])
+  }, [onCanvas, doc.selection])
 
   const { x, y, zoom } = doc.camera
 

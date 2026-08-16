@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDocument } from '../canvas/store'
 import { placeOnCanvas } from '../canvas/layout'
+import { tweenCamera } from '../canvas/tween'
 import { setCatalogCache, getCatalogPlace, type CatalogPlaceLite } from '../canvas/catalogCache'
 import type { PlaceNode } from '../canvas/document'
 
@@ -67,6 +68,7 @@ function nodeFromCatalog(c: CatalogPlaceLite, saved = false): PlaceNode {
 export function DiscoverPanel() {
   const { doc, dispatch } = useDocument()
   const [catalog, setCatalog] = useState<CatalogPlaceLite[]>([])
+  const [leaving, setLeaving] = useState<string | null>(null)
   const docRef = useRef(doc)
   docRef.current = doc
 
@@ -196,9 +198,30 @@ export function DiscoverPanel() {
 
   function add(item: FeedItem) {
     ensureNode(item)
+    // Exit animation: the card lifts out of the rail before it lands on the
+    // canvas — then the camera glides to the freshly placed node.
+    setLeaving(item.id)
     setTimeout(() => {
-      for (const action of placeOnCanvas(docRef.current, item.id)) dispatch(action)
-    }, 0)
+      const actions = placeOnCanvas(docRef.current, item.id)
+      for (const action of actions) dispatch(action)
+      dispatch({ type: 'setSelection', ids: [item.id] })
+      const move = actions.find((a) => a.type === 'moveNode')
+      if (move && typeof move.x === 'number' && typeof move.y === 'number') {
+        const FEED_W = 332
+        const CHAT_W = 432
+        const freeW = Math.max(600, window.innerWidth - FEED_W - CHAT_W)
+        const cx = FEED_W + freeW / 2
+        const cy = window.innerHeight / 2
+        const zoom = 0.9
+        tweenCamera(
+          dispatch,
+          docRef.current.camera,
+          { zoom, x: cx - move.x * zoom, y: cy - move.y * zoom },
+          700,
+        )
+      }
+      setLeaving(null)
+    }, 240)
   }
 
   function onDragStart(e: React.DragEvent, item: FeedItem) {
@@ -227,7 +250,7 @@ export function DiscoverPanel() {
           <>
             <div className="discover-section">Saved</div>
             {saved.map((item) => (
-              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
+              <FeedCard key={item.id} item={item} leaving={leaving === item.id} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
             ))}
           </>
         )}
@@ -236,7 +259,7 @@ export function DiscoverPanel() {
           <>
             <div className="discover-section">Picked for you</div>
             {picks.map((item) => (
-              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
+              <FeedCard key={item.id} item={item} leaving={leaving === item.id} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
             ))}
           </>
         )}
@@ -245,7 +268,7 @@ export function DiscoverPanel() {
           <>
             <div className="discover-section">Still in your stacks</div>
             {unrated.map((item) => (
-              <FeedCard key={item.id} item={item} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
+              <FeedCard key={item.id} item={item} leaving={leaving === item.id} onSave={() => toggleSave(item)} onAdd={() => add(item)} onDragStart={onDragStart} />
             ))}
           </>
         )}
@@ -256,17 +279,19 @@ export function DiscoverPanel() {
 
 function FeedCard({
   item,
+  leaving,
   onSave,
   onAdd,
   onDragStart,
 }: {
   item: FeedItem
+  leaving: boolean
   onSave: () => void
   onAdd: () => void
   onDragStart: (e: React.DragEvent, item: FeedItem) => void
 }) {
   return (
-    <div className="discover-card" draggable onDragStart={(e) => onDragStart(e, item)}>
+    <div className={`discover-card${leaving ? ' is-leaving' : ''}`} draggable onDragStart={(e) => onDragStart(e, item)}>
       <div className="discover-hero">
         {item.imageUrl && <img src={item.imageUrl} alt="" draggable={false} />}
         <div className="discover-hero-shade" />

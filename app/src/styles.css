@@ -2032,3 +2032,12 @@ html, body, #root {
   transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .map-resize:hover { color: var(--accent); transform: scale(1.1); }
+
+/* Feed card exit: lift toward the canvas as it gets placed. */
+.discover-card.is-leaving {
+  animation: feed-out 0.24s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes feed-out {
+  to { opacity: 0; transform: translateX(46px) scale(0.92); }
+}
