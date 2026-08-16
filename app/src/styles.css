@@ -2145,3 +2145,42 @@ html, body, #root {
 
 /* Discover feed. */
 .discover-meta { max-width: 100%; }
+
+/* ============================ plan skeleton ============================ */
+.planskeleton {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  pointer-events: none;
+}
+.planskeleton-row { display: flex; gap: 60px; }
+.planskeleton-col { display: flex; flex-direction: column; gap: 14px; }
+.planskeleton-header {
+  width: 220px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: transparent;
+  background:
+    linear-gradient(100deg, rgba(255,255,255,0) 35%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0) 65%) 0 0 / 240% 100%,
+    var(--bluish-100);
+  animation: curating-shimmer 1.5s linear infinite;
+}
+.planskeleton-card {
+  width: 220px;
+  height: 84px;
+  border-radius: 14px;
+  background:
+    linear-gradient(100deg, rgba(255,255,255,0) 35%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0) 65%) 0 0 / 240% 100%,
+    var(--bluish-100);
+  box-shadow: var(--shadow);
+  animation: curating-shimmer 1.5s linear infinite, curating-breathe 1.8s ease-in-out infinite alternate;
+}

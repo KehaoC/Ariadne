@@ -31,6 +31,20 @@ function Workspace() {
   // The curating shimmer only shows while the agent is actually working its
   // turn — never as a stuck default before the user has asked for a trip.
   const curating = started && running && phase === 'explore' && stacks.length === 0
+  const dayHeaders = onCanvas.filter((n) => n.type === 'text' && n.id.startsWith('day-header-')).length
+  // Plan skeleton: the moment the user asks to plan, we flip to the board view
+  // and shimmer day columns while the agent composes — no dead air.
+  const planSkeleton = started && phase === 'plan' && running && dayHeaders === 0
+
+  // Optimistically enter plan as soon as the user asks, so the explore stacks
+  // clear and the board skeleton shows instantly (the agent catches up).
+  function sendWithPlanHint(text: string) {
+    if (/let'?s plan|plan the trip|start planning/i.test(text) && phase === 'explore') {
+      dispatch({ type: 'setPhase', phase: 'plan' })
+      if (stacks.length > 0) dispatch({ type: 'removeNodes', ids: stacks.map((s) => s.id) })
+    }
+    send(text)
+  }
 
   async function newTrip() {
     if (!window.confirm('Start a new trip? This clears the current canvas and chat.')) return
@@ -103,6 +117,25 @@ function Workspace() {
           </div>
         )}
 
+        {planSkeleton && (
+          <div className="planskeleton" style={{ left: SIDEBAR_W, right: CHAT_W }}>
+            <div className="planskeleton-row">
+              {['Day 1', 'Day 2', 'Day 3'].map((d, di) => (
+                <div key={d} className="planskeleton-col">
+                  <div className="planskeleton-header" style={{ animationDelay: `${di * 120}ms` }}>{d}</div>
+                  {[0, 1, 2].map((r) => (
+                    <div key={r} className="planskeleton-card" style={{ animationDelay: `${di * 120 + r * 160}ms` }} />
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div className="curating-label">
+              <span className="curating-spinner" />
+              Weaving your must-gos into a 3-day route…
+            </div>
+          </div>
+        )}
+
         {!started && <Onboarding connected={connected} onSend={send} />}
 
         {started && (
@@ -122,13 +155,13 @@ function Workspace() {
                 activities={activities}
                 running={running}
                 connected={connected}
-                onSend={send}
+                onSend={sendWithPlanHint}
                 phase={phase}
               />
             </main>
 
             <CheckoutSheet bookings={bookings} onSetStatus={setBookingStatus} phase={phase} />
-            <StackOverlay onSend={send} />
+            <StackOverlay onSend={sendWithPlanHint} />
           </>
         )}
       </div>
