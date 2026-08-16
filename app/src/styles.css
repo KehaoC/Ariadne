@@ -2088,3 +2088,58 @@ html, body, #root {
 @keyframes feed-out {
   to { opacity: 0; transform: translateX(46px) scale(0.92); }
 }
+
+/* ============================ text-safety pass ============================ */
+/* Every text-bearing surface must degrade gracefully under long content:
+   wrap where it reads naturally, ellipsize where a single line is intended. */
+
+/* Board place cards. */
+.place-name {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.place-info { overflow: hidden; }
+
+/* Itinerary (sidebar) editable fields. */
+.activity-title { overflow-wrap: anywhere; word-break: break-word; }
+.activity-desc { overflow-wrap: anywhere; word-break: break-word; }
+.activity-loc { overflow-wrap: anywhere; word-break: break-word; }
+.plan-day-title { overflow-wrap: anywhere; word-break: break-word; }
+.plan-summary { overflow-wrap: anywhere; word-break: break-word; }
+.plan-day-notes { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Stack title: one line, ellipsized. */
+.stack-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tool-call rows: label shrinks, tool name stays visible. */
+.chat-act-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-act-tool { flex: none; }
+
+/* Checkout items. */
+.co-item-title { overflow-wrap: anywhere; word-break: break-word; }
+.co-item-sub { max-width: 100%; }
+
+/* Map popup. */
+.map-popup-title { overflow-wrap: anywhere; word-break: break-word; }
+.map-popup-desc { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Rating overlay title. */
+.so-name { overflow-wrap: anywhere; word-break: break-word; }
+.so-name-en { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Discover feed. */
+.discover-meta { max-width: 100%; }
