@@ -1797,14 +1797,20 @@ html, body, #root {
 }
 .place-dur { margin-top: 3px; font-size: 11px; color: var(--text-caption); }
 
-/* Day headers on the board. */
+/* Day headers on the board: adapt to long titles — a rounded card that wraps
+   and balances instead of a pill that squashes multi-line text. */
 .canvas-node-text {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0.01em;
-  border-radius: 999px;
-  padding: 10px 22px;
-  background: rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  padding: 9px 16px;
+  max-width: 312px;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.32;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
