@@ -56,10 +56,12 @@ export function ChatPanel({
       </header>
 
       <div className="chat-messages">
-        {messages.map((m) => (
+        {/* Tool-call activity belongs to the CURRENT turn, so it sits above the
+            agent's final reply — it happened before the words arrived. */}
+        {messages.slice(0, -1).map((m) => (
           <div key={m.id} className={`chat-msg chat-msg-${m.role}`}>
             <div className="chat-bubble">
-              {m.role === 'assistant' ? <Markdown text={m.text || (m.streaming ? '…' : '')} /> : (m.text || (m.streaming ? '…' : ''))}
+              {m.role === 'assistant' ? <Markdown text={m.text} /> : m.text}
             </div>
           </div>
         ))}
@@ -74,6 +76,15 @@ export function ChatPanel({
                 <code className="chat-act-tool">{a.name}</code>
               </div>
             ))}
+          </div>
+        )}
+        {messages.length > 0 && (
+          <div className={`chat-msg chat-msg-${messages[messages.length - 1].role}`}>
+            <div className="chat-bubble">
+              {messages[messages.length - 1].role === 'assistant'
+                ? <Markdown text={messages[messages.length - 1].text || (messages[messages.length - 1].streaming ? '…' : '')} />
+                : messages[messages.length - 1].text}
+            </div>
           </div>
         )}
         {running && messages[messages.length - 1]?.role === 'user' && (
