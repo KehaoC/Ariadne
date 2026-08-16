@@ -1,75 +1,71 @@
 # Ariadne
 
-An independent travel planning agent web app: a **planning panel** (itinerary / daily activities) on the left, and a **conversation agent** on the right. The layout is inspired by Lovart.
+**Travel, designed with an agent.** Ariadne is a demo of a complete
+explore → plan → book loop for trip planning, co-created with an AI agent on a
+shared visual canvas.
 
-The agent's "brain" is the [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) agent loop: it runs in a `dsh-jsonrpc-agent` subprocess. While planning, the agent calls a custom tool `update_plan`, whose structured `tool/call` events flow through the backend bridge to the browser, where the left panel **re-renders automatically** — no page refresh.
+Say *"I want to go to Bali"* and the agent deals five stacks of cards onto the
+canvas — **Experiences / Sights / Food & Drink / Stays / More** — every card
+backed by real photography and video. Rate them Tinder-style (**Must go /
+Maybe / Pass** — drag, keys, or buttons). The agent then weaves your must-gos
+into a day-by-day route on the map, refines times and transfers with you, and
+finally prices the whole trip with **live Fliggy inventory** (flights, hotels,
+tickets) into a checkout sheet you actually pay through.
+
+## The loop
+
+```
+Onboarding ──▶ Explore                ──▶ Plan                  ──▶ Book
+destination      5 card stacks dealt      must-gos → day route,      live prices from
+input            with real media;         map pins + route lines,    Fliggy → checkout
+                 swipe-rate cards         co-edited itinerary        sheet → pay → confirm
+                 ▲________________________________|___________________|
+                    any phase can pull new places in; conflicts go back
+```
 
 ## Architecture
 
 ```
-┌───────────────────────────────────────────────────────┐
-│  app/ (React + Vite + TS, :5173)                       │
-│  ┌───────────────┬─────────────────────────────┐      │
-│  │ PlanPanel     │ ChatPanel                    │      │
-│  │ (itinerary)   │                              │      │
-│  └───────────────┴─────────────────────────────┘      │
-└───────────┬───────────────────────────────────────────┘
-            │ SSE (GET /api/stream) + POST /api/message
-            ▼  (Vite dev proxies to :8899)
-┌───────────────────────────────────────────────────────┐
-│  server/ (Node bridge, :8899, zero third-party deps)   │
-│  spawns a dsh-jsonrpc-agent subprocess, relays events   │
-└───────────┬───────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│  app/ (React + Vite + TS, :5173)                              │
+│  infinite canvas (stacks, map, places) + floating panels      │
+│  (chat / plan / checkout) · GSAP-driven interaction design    │
+└───────────┬──────────────────────────────────────────────────┘
+            │ SSE (/api/stream) + REST (document / ui-state / bookings / catalog)
+            ▼
+┌──────────────────────────────────────────────────────────────┐
+│  server/bridge.mjs (Node, :8899, zero deps)                   │
+│  source of truth: document snapshot, plan, bookings, catalog  │
+└───────────┬──────────────────────────────────────────────────┘
             │ stdio JSON-RPC 2.0
             ▼
-┌───────────────────────────────────────────────────────┐
-│  deepseek-harness runtime (dsh-jsonrpc-agent)          │
-│  examples/travel-agent/cordis.yml + update-plan.js     │
-└───────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│  deepseek-harness runtime (dsh-jsonrpc-agent)                 │
+│  tools: search_catalog · read/update_document · update_plan   │
+│  read_ui_context · propose/read_bookings · flyai (Fliggy)     │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-## Layout
-
-```
-Ariadne/
-├── app/                    # frontend (React + Vite + TypeScript)
-│   └── src/
-│       ├── panels/PlanPanel.tsx   # left planning panel
-│       ├── panels/ChatPanel.tsx   # right conversation
-│       └── lib/agent.ts           # SSE client + update_plan parsing
-├── server/
-│   └── bridge.mjs         # backend bridge (spawns subprocess + SSE)
-├── .env.example           # environment template
-└── runtime lives in the harness repo:
-    deepseek-harness/examples/travel-agent/
-    ├── cordis.yml         # model adapter + jsonrpc-server + tools
-    └── update-plan.js     # update_plan custom tool
-```
+- `server/data/catalog.json` — 32 curated Bali places; photos + videos live in
+  `app/public/media/` (fetched by `scripts/fetch-media.mjs` from Wikimedia
+  Commons / Flickr / Mixkit; attribution in `server/data/media-manifest.json`).
+- The agent never invents image URLs: `addStack`/`addPlace` hydrate catalog
+  entries server-side inside the `update_document` tool.
+- Fliggy access: `@fly-ai/flyai-cli` wrapped as harness tools
+  (`examples/travel-agent/flyai.js` in the harness checkout); set
+  `FLYAI_API_KEY` in `.env`.
 
 ## Run
 
-Prerequisites: Node ≥ 22 and a valid `DEEPSEEK_API_KEY`.
-
 ```sh
-# 1. Configure environment
-cp .env.example .env
-# edit .env, fill in DEEPSEEK_API_KEY (and optional DEEPSEEK_BASE_URL)
-
-# 2. Install frontend deps (first time only)
-cd app && npm install && cd ..
-
-# 3. Start the backend bridge (terminal A)
-cd server && npm run dev
-
-# 4. Start the frontend (terminal B)
-cd app && npm run dev
-# open http://127.0.0.1:5173
+cp .env.example .env     # fill DEEPSEEK_API_KEY (and optional FLYAI_API_KEY)
+npm run dev              # bridge :8899 + web :5173
+# open http://localhost:5173
 ```
 
-## How it works
+## Verify
 
-1. Type "Plan a 5-day Tokyo trip" on the right → `POST /api/message`
-2. The bridge enqueues the prompt to the harness subprocess via `session/prompt`
-3. The harness agent calls `update_plan`, producing a structured itinerary JSON
-4. The `tool/call` event (with raw `arguments`) is pushed to the browser via SSE
-5. The frontend `agent.ts` parses `arguments` and `setPlan(...)` drives the left panel re-render
+```sh
+node scripts/demo-assert.mjs   # 18 DOM/visual assertions against the live demo
+node scripts/demo-shots.mjs    # storyboard screenshots into /tmp/ariadne-shots
+```
