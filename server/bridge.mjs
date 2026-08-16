@@ -66,6 +66,22 @@ function saveUiState(state) {
 }
 
 // ---------------------------------------------------------------------------
+// Document snapshot: the canvas document (nodes/edges/selection/camera) the
+// frontend owns. The browser POSTs its in-memory document here so the agent's
+// tools can read it; when the agent mutates it (via its tools), the bridge
+// broadcasts the new document back to every page.
+// ---------------------------------------------------------------------------
+
+let documentSnapshot = null
+
+function saveDocument(doc, { fromAgent = false } = {}) {
+  documentSnapshot = doc
+  if (fromAgent) {
+    broadcast({ kind: 'document', document: doc })
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Runtime subprocess + JSON-RPC
 // ---------------------------------------------------------------------------
 
@@ -220,6 +236,29 @@ const server = createServer(async (req, res) => {
     })
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ ok: true, plan: uiState.plan, updatedAt: uiState.updatedAt }))
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/document') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ document: documentSnapshot }))
+    return
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/document') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    let incoming
+    try { incoming = JSON.parse(body) } catch { incoming = null }
+    if (!incoming || typeof incoming !== 'object' || !incoming.document) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'document is required' }))
+      return
+    }
+    // `from: 'agent'` means an agent tool wrote it → broadcast back to the UI.
+    saveDocument(incoming.document, { fromAgent: incoming.from === 'agent' })
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true }))
     return
   }
 

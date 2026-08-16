@@ -3,7 +3,7 @@
  * and selection. Components read through context and mutate through dispatch,
  * so the same actions will later be exposed to the agent as tools.
  */
-import { createContext, useContext, useMemo, useReducer, type ReactNode, type Dispatch } from 'react'
+import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode, type Dispatch } from 'react'
 import { createDocument, type Document, type Node, type NodeState, type NodeBase, type Edge } from './document'
 
 // ---------------------------------------------------------------------------
@@ -26,6 +26,7 @@ export type DocumentAction =
   | { type: 'clearSelection' }
   | { type: 'setCamera'; x: number; y: number; zoom: number }
   | { type: 'setDestination'; destination: string }
+  | { type: 'replaceDocument'; document: Document }
 
 function nodeKey(n: Node) {
   return n.id
@@ -120,6 +121,9 @@ function reducer(doc: Document, action: DocumentAction): Document {
     case 'setDestination': {
       return { ...doc, meta: { ...doc.meta, destination: action.destination, updatedAt: stamp.updatedAt } }
     }
+    case 'replaceDocument': {
+      return action.document
+    }
     default:
       return doc
   }
@@ -143,6 +147,56 @@ const StoreContext = createContext<StoreValue | null>(null)
 
 export function DocumentProvider({ children, initial }: { children: ReactNode; initial?: Document }) {
   const [doc, dispatch] = useReducer(reducer, initial ?? createDocument())
+
+  // --- Sync with the bridge -------------------------------------------------
+  // 1. POST the document (debounced) whenever it changes locally.
+  // 2. Subscribe to SSE `document` broadcasts (agent mutations) and replace
+  //    the local document with the authoritative version.
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetch('/api/document', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ document: doc }),
+      })
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [doc])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function connect() {
+      try {
+        const res = await fetch('/api/stream', { signal: controller.signal })
+        const reader = res.body?.getReader()
+        if (!reader) return
+        const decoder = new TextDecoder()
+        let buffer = ''
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let idx
+          while ((idx = buffer.indexOf('\n\n')) >= 0) {
+            const raw = buffer.slice(0, idx)
+            buffer = buffer.slice(idx + 2)
+            const line = raw.split('\n').find((l) => l.startsWith('data: '))
+            if (!line) continue
+            let evt: { kind?: string; document?: Document }
+            try { evt = JSON.parse(line.slice(6)) } catch { continue }
+            if (evt.kind === 'document' && evt.document) {
+              dispatch({ type: 'replaceDocument', document: evt.document })
+            }
+          }
+        }
+      } catch {
+        // stream closed (dev server restart, etc.); no-op
+      }
+    }
+    void connect()
+    return () => controller.abort()
+  }, [])
 
   const value = useMemo<StoreValue>(() => {
     const onCanvas = doc.nodes.filter((n) => n.state === 'on-canvas')
