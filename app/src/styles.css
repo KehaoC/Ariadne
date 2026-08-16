@@ -135,11 +135,117 @@ html, body, #root {
   height: 100%;
 }
 
-.app-workspace {
-  display: grid;
-  grid-template-columns: minmax(360px, 44%) 1fr;
+/* Main area: the infinite canvas fills it; floating panels sit on top. */
+.app-main {
+  position: relative;
   min-height: 0;
   overflow: hidden;
+}
+
+/* ------------------------------ infinite canvas ------------------------------ */
+.canvas-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background-color: var(--bg-base);
+  /* dotted grid, drawn by background-image below via the grid-size token */
+  background-image: radial-gradient(circle, var(--border-l2) 1px, transparent 1px);
+  user-select: none;
+}
+.canvas-root:active { cursor: grabbing; }
+
+.canvas-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.canvas-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.canvas-node-text {
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-l2);
+  box-shadow: var(--shadow);
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  max-width: 360px;
+}
+
+.canvas-node-image {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-l2);
+  box-shadow: var(--shadow);
+  background: var(--bg-layer-2);
+}
+.canvas-node-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.canvas-node-map {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-l2);
+  box-shadow: var(--shadow);
+  background: var(--bg-layer-2);
+}
+.canvas-node-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-caption);
+  font-size: 14px;
+}
+
+/* ------------------------------ floating panels ------------------------------ */
+.float-panel {
+  position: absolute;
+  border-radius: 16px;
+  border: 1px solid var(--border-l2);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.float-left {
+  left: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: 380px;
+}
+
+.float-right {
+  right: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: 400px;
+}
+
+.float-onboarding {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  border-radius: 20px;
 }
 
 /* ------------------------------ top bar ------------------------------ */
@@ -198,17 +304,8 @@ html, body, #root {
 }
 
 /* ------------------------------ onboarding ------------------------------ */
-.app-onboarding {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 24px;
-  min-height: 0;
-  overflow-y: auto;
-}
 .onboarding {
-  width: 100%;
-  max-width: 720px;
+  padding: 40px 32px;
 }
 .onboarding-center {
   display: flex;
@@ -299,14 +396,11 @@ html, body, #root {
 .suggestion-title { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
 
 /* ------------------------------ left plan panel ------------------------------ */
-.app-left {
-  background: var(--bg-layer-1);
-  border-right: 1px solid var(--border-l2);
+.plan-panel {
+  padding: 24px 22px;
   overflow-y: auto;
-  min-height: 0;
+  height: 100%;
 }
-
-.plan-panel { padding: 24px 22px; }
 .plan-empty {
   display: flex;
   flex-direction: column;
@@ -380,13 +474,6 @@ html, body, #root {
 .activity-loc { color: var(--text-caption); font-size: 12px; }
 
 /* ------------------------------ right chat panel ------------------------------ */
-.app-right {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
-}
-
 .chat-panel {
   display: flex;
   flex-direction: column;
