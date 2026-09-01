@@ -8,7 +8,11 @@
     "dev": "concurrently -n bridge,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "node --env-file=.env server/bridge.mjs",
     "dev:web": "npm --prefix app run dev",
-    "build": "npm --prefix app run build"
+    "build": "npm --prefix app run build",
+    "verify:phase1:data": "node scripts/phase1-data-assert.mjs",
+    "verify:phase1:flow": "node scripts/phase1-flow-assert.mjs",
+    "verify:phase2": "node scripts/phase2-weather-assert.mjs",
+    "verify:tokyo": "node scripts/tokyo-catalog-assert.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

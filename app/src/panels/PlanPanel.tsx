@@ -1,5 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Activity, TravelPlan } from '../types'
+import { useLanguage } from '../lib/i18n'
+import { useDocument } from '../canvas/store'
+import { weatherCodePresentation, weatherImpact } from '../lib/weatherAdvice'
 
 const CATEGORY_ICON: Record<string, string> = {
   transport: '🚗',
@@ -17,18 +20,28 @@ type EditableFieldProps = {
   placeholder?: string
 }
 
+/** Decode harmless text entities that can leak from model/API serialization. */
+function cleanPlanText(value: string) {
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/[ \t]+$/g, '')
+}
+
 /**
  * An inline text editor: renders as plain text, becomes an input on click,
  * commits on blur or Enter (Escape cancels). Used throughout the plan panel so
  * every user edit flows back to the bridge (and thus to the agent's next read).
  */
 function EditableField({ value, onCommit, className, placeholder }: EditableFieldProps) {
+  const cleanedValue = cleanPlanText(value)
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(value)
+  const [draft, setDraft] = useState(cleanedValue)
   const ref = useRef<HTMLInputElement | null>(null)
 
   const start = () => {
-    setDraft(value)
+    setDraft(cleanedValue)
     setEditing(true)
     requestAnimationFrame(() => ref.current?.select())
   }
@@ -39,7 +52,7 @@ function EditableField({ value, onCommit, className, placeholder }: EditableFiel
   }
   const cancel = () => {
     setEditing(false)
-    setDraft(value)
+    setDraft(cleanedValue)
   }
 
   if (editing) {
@@ -65,7 +78,7 @@ function EditableField({ value, onCommit, className, placeholder }: EditableFiel
       title="Click to edit"
       onClick={start}
     >
-      {value || <span className="editable-placeholder">{placeholder ?? '—'}</span>}
+      {cleanedValue || <span className="editable-placeholder">{placeholder ?? '—'}</span>}
     </span>
   )
 }
@@ -107,6 +120,9 @@ export function PlanPanel({
   running: boolean
   onPlanChange: (plan: TravelPlan) => void
 }) {
+  const { language, pick } = useLanguage()
+  const { doc } = useDocument()
+  const weather = doc.meta.weather
   const patchPlan = useCallback(
     (patch: Partial<TravelPlan>) => {
       if (!plan) return
@@ -141,10 +157,10 @@ export function PlanPanel({
     return (
       <div className="plan-panel plan-empty">
         <div className="plan-empty-hero">🗺️</div>
-        <h2>Composing your route…</h2>
-        <p>The agent is weaving your must-go places into a day-by-day route. It lands here in a moment.</p>
-        <p className="plan-empty-hint">Once it lands, click any text to edit — changes sync straight back.</p>
-        {running && <div className="plan-loading">Planning…</div>}
+        <h2>{pick('正在组织路线…', 'Composing your route…')}</h2>
+        <p>{pick('选择景点后，系统会根据距离生成逐日建议行程。', 'Select attractions and the system will organize them into a day-by-day route.')}</p>
+        <p className="plan-empty-hint">{pick('生成后可点击任意文字直接编辑。', 'Once generated, click any text to edit it.')}</p>
+        {running && <div className="plan-loading">{pick('规划中…', 'Planning…')}</div>}
       </div>
     )
   }
@@ -171,10 +187,14 @@ export function PlanPanel({
       </header>
 
       <div className="plan-days">
-        {plan.days.map((day, di) => (
+        {plan.days.map((day, di) => {
+          const weatherDay = weather?.days.find((candidate) => candidate.date === day.date) ?? weather?.days[di]
+          const condition = weatherCodePresentation(weatherDay?.weatherCode)
+          const impact = weatherDay ? weatherImpact(weatherDay) : null
+          return (
           <section className="plan-day" key={day.day} style={{ animationDelay: `${Math.min(di, 10) * 80}ms` }}>
             <div className="plan-day-head">
-              <span className="plan-day-num">Day {day.day}</span>
+              <span className="plan-day-num">{pick(`第 ${day.day} 天`, `Day ${day.day}`)}</span>
               <span className="plan-day-title">
                 <EditableField value={day.title} onCommit={(v) => patchDay(di, { title: v })} placeholder="Day theme" />
               </span>
@@ -184,6 +204,19 @@ export function PlanPanel({
                 </span>
               )}
             </div>
+            {weatherDay && (
+              <div className="plan-weather">
+                <span className="plan-weather-summary">
+                  {condition.icon} {language === 'zh' ? condition.zh : condition.en}
+                  {' · '}{Math.round(weatherDay.temperatureLow ?? 0)}°–{Math.round(weatherDay.temperatureHigh ?? 0)}°
+                  {weatherDay.precipitationProbability !== undefined ? ` · ☔ ${Math.round(weatherDay.precipitationProbability)}%` : ''}
+                </span>
+                <span className={`plan-weather-kind ${weatherDay.dataType}`}>
+                  {weatherDay.dataType === 'forecast' ? pick('预报', 'Forecast') : pick('历史气候 · 非预报', 'Historical climate · not a forecast')}
+                </span>
+                {impact && <p className="plan-weather-advice">💡 {language === 'zh' ? impact.zh : impact.en}</p>}
+              </div>
+            )}
             <p className="plan-day-notes">
               <EditableField value={day.notes} onCommit={(v) => patchDay(di, { notes: v })} placeholder="Notes" />
             </p>
@@ -195,10 +228,11 @@ export function PlanPanel({
               </ul>
             )}
           </section>
-        ))}
+          )
+        })}
       </div>
-      {running && <div className="plan-loading">Updating…</div>}
-      <p className="plan-edit-hint">✏️ Click any text to edit — changes sync back to the agent.</p>
+      {running && <div className="plan-loading">{pick('更新中…', 'Updating…')}</div>}
+      <p className="plan-edit-hint">✏️ {pick('点击任意文字即可编辑，修改会自动同步。', 'Click any text to edit — changes sync automatically.')}</p>
     </div>
   )
 }

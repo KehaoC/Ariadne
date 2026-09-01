@@ -23,19 +23,25 @@ import { StringDecoder } from 'node:string_decoder'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getFoursquareCatalog } from './services/foursquare.mjs'
+import { getTripWeather } from './services/weather.mjs'
 
 const PORT = Number(process.env.PORT ?? 8899)
 const HARNESS_BIN = process.env.HARNESS_BIN
 const TRAVEL_CORDIS = process.env.TRAVEL_CORDIS
+const HARNESS_PROFILE = process.env.HARNESS_PROFILE
 const MODEL = process.env.DSH_MODEL ?? 'deepseek-v4-flash'
 const PROVIDER = process.env.DSH_PROVIDER ?? 'deepseek-official'
 const SESSION_ROOT = process.env.DSH_SESSION_ROOT ?? './.sessions'
 const WORKSPACE = process.env.DSH_CWD ?? process.cwd()
 const STATE_DIR = process.env.UI_STATE_DIR ?? join(fileURLToPath(new URL('.', import.meta.url)), '.ui-state')
+const FOURSQUARE_API_KEY = process.env.FOURSQUARE_API_KEY
 
-if (!HARNESS_BIN || !TRAVEL_CORDIS) {
-  console.error('bridge: HARNESS_BIN and TRAVEL_CORDIS must be set (see .env.example)')
-  process.exit(1)
+const hasProfileHarness = Boolean(HARNESS_BIN && HARNESS_PROFILE && existsSync(HARNESS_BIN))
+const hasLegacyHarness = Boolean(HARNESS_BIN && TRAVEL_CORDIS && existsSync(HARNESS_BIN) && existsSync(TRAVEL_CORDIS))
+const hasRealHarness = hasProfileHarness || hasLegacyHarness
+if (!hasRealHarness) {
+  console.error('[bridge] no valid deepseek-harness runtime configured; agent messages will be unavailable')
 }
 
 // ---------------------------------------------------------------------------
@@ -46,6 +52,10 @@ if (!HARNESS_BIN || !TRAVEL_CORDIS) {
 mkdirSync(STATE_DIR, { recursive: true })
 const STATE_FILE = join(STATE_DIR, 'ui-state.json')
 const STATE_TMP = STATE_FILE + '.tmp'
+const DOCUMENT_FILE = join(STATE_DIR, 'current-document.json')
+const DOCUMENT_TMP = DOCUMENT_FILE + '.tmp'
+const TRIPS_FILE = join(STATE_DIR, 'trips.json')
+const TRIPS_TMP = TRIPS_FILE + '.tmp'
 
 let uiState = { plan: null, updatedAt: null }
 if (existsSync(STATE_FILE)) {
@@ -73,25 +83,22 @@ function saveUiState(state) {
 // ---------------------------------------------------------------------------
 
 let documentSnapshot = null
-
-function saveDocument(doc, { fromAgent = false } = {}) {
-  documentSnapshot = doc
-  if (fromAgent) {
-    broadcast({ kind: 'document', document: doc })
+if (existsSync(DOCUMENT_FILE)) {
+  try {
+    const parsed = JSON.parse(readFileSync(DOCUMENT_FILE, 'utf8'))
+    if (parsed && typeof parsed === 'object') documentSnapshot = parsed.document ?? null
+  } catch (err) {
+    console.error('[bridge] failed to load current document:', err.message)
   }
 }
 
-// ---------------------------------------------------------------------------
-// Destination catalog: curated places with local real-media paths, served to
-// the agent (search_catalog tool) so every card carries a real photo/video.
-// ---------------------------------------------------------------------------
-
-const CATALOG_FILE = join(fileURLToPath(new URL('.', import.meta.url)), 'data', 'catalog.json')
-let catalog = null
-try {
-  catalog = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'))
-} catch (err) {
-  console.error('[bridge] failed to load catalog:', err.message)
+function saveDocument(doc, { fromAgent = false } = {}) {
+  documentSnapshot = doc
+  writeFileSync(DOCUMENT_TMP, JSON.stringify({ document: doc }))
+  renameSync(DOCUMENT_TMP, DOCUMENT_FILE)
+  if (fromAgent) {
+    broadcast({ kind: 'document', document: doc })
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -144,6 +151,57 @@ function setBookingStatus(id, status) {
 }
 
 // ---------------------------------------------------------------------------
+// Trip archive: an explicit "new trip" snapshots the current workspace.
+// ---------------------------------------------------------------------------
+
+let tripArchive = []
+if (existsSync(TRIPS_FILE)) {
+  try {
+    const parsed = JSON.parse(readFileSync(TRIPS_FILE, 'utf8'))
+    if (Array.isArray(parsed)) tripArchive = parsed
+  } catch (err) {
+    console.error('[bridge] failed to load trip archive:', err.message)
+  }
+}
+
+function persistTripArchive() {
+  writeFileSync(TRIPS_TMP, JSON.stringify(tripArchive))
+  renameSync(TRIPS_TMP, TRIPS_FILE)
+}
+
+function archiveCurrentTrip() {
+  const destination = documentSnapshot?.meta?.destination ?? uiState.plan?.destination
+  const placeCount = documentSnapshot?.nodes?.filter((node) => node.type === 'place').length ?? 0
+  if (!destination && !uiState.plan && placeCount === 0) return null
+  const id = documentSnapshot?.id ?? randomUUID()
+  const updatedAt = new Date().toISOString()
+  const record = {
+    id,
+    title: uiState.plan?.title ?? `${destination ?? 'Untitled'} trip`,
+    destination: destination ?? 'Untitled',
+    startDate: documentSnapshot?.meta?.startDate ?? uiState.plan?.startDate,
+    endDate: documentSnapshot?.meta?.endDate ?? uiState.plan?.endDate,
+    updatedAt,
+    placeCount,
+    selectedCount: documentSnapshot?.nodes?.filter((node) => node.type === 'place' && (node.place?.intent === 'must' || node.place?.intent === 'maybe')).length ?? 0,
+    dayCount: Array.isArray(uiState.plan?.days) ? uiState.plan.days.length : 0,
+    document: documentSnapshot,
+    uiState,
+    bookings: bookingsState,
+  }
+  const existing = tripArchive.findIndex((trip) => trip.id === id)
+  if (existing >= 0) tripArchive[existing] = record
+  else tripArchive.push(record)
+  tripArchive.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+  persistTripArchive()
+  return record
+}
+
+function tripSummaries() {
+  return tripArchive.map(({ document, uiState: savedUi, bookings, ...summary }) => summary)
+}
+
+// ---------------------------------------------------------------------------
 // Runtime subprocess + JSON-RPC
 // ---------------------------------------------------------------------------
 
@@ -160,12 +218,31 @@ let initializePromise = null
 function startRuntime() {
   if (child && child.exitCode === null) child.kill('SIGKILL')
   stdinBuf = ''
+  stderrTail = ''
   sessionId = randomUUID()
   initialized = false
-  child = spawn(process.execPath, [HARNESS_BIN, TRAVEL_CORDIS], {
+
+  if (!hasRealHarness) {
+    child = null
+    initializePromise = Promise.reject(new Error('deepseek-harness runtime is not configured'))
+    initializePromise.catch(() => {})
+    return
+  }
+
+  const runtimeArgs = hasProfileHarness
+    ? [HARNESS_BIN, '--profile', HARNESS_PROFILE, ...(TRAVEL_CORDIS ? ['--patch', TRAVEL_CORDIS] : [])]
+    : [HARNESS_BIN, TRAVEL_CORDIS]
+  child = spawn(process.execPath, runtimeArgs, {
+    cwd: hasProfileHarness ? dirname(HARNESS_BIN) : undefined,
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, DSH_SESSION_ROOT: SESSION_ROOT },
+    env: {
+      ...process.env,
+      DSH_HOME: process.env.DSH_HOME ?? join(STATE_DIR, 'dsh-home'),
+      DSH_SESSION_ROOT: SESSION_ROOT,
+      DSH_TELEMETRY_DISABLED: process.env.DSH_TELEMETRY_DISABLED ?? '1',
+    },
   })
+
   wireChild(child)
   initializePromise = request('initialize', { cwd: WORKSPACE, provider: PROVIDER, model: MODEL })
     .then(() => { initialized = true })
@@ -217,6 +294,7 @@ function wireChild(c) {
   })
   c.on('exit', (code, signal) => {
     console.error(`[bridge] runtime exited code=${code} signal=${signal}`)
+    if (stderrTail.trim()) console.error(`[bridge] runtime stderr:\n${stderrTail.trim()}`)
     if (c === child) broadcast({ kind: 'child-closed', code, signal })
     // A stale child (killed by a reset) must NOT nuke the new child's pending
     // requests — its exit event fires after the replacement is already live.
@@ -263,7 +341,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: initialized, sessionId, childAlive: child.exitCode === null }))
+    res.end(JSON.stringify({ ok: initialized, sessionId, childAlive: Boolean(child && child.exitCode === null), runtimeConfigured: hasRealHarness }))
     return
   }
 
@@ -333,22 +411,108 @@ const server = createServer(async (req, res) => {
     return
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/trips') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ trips: tripSummaries() }))
+    return
+  }
+
+  const restoreMatch = req.method === 'POST' && url.pathname.match(/^\/api\/trips\/([^/]+)\/restore$/)
+  if (restoreMatch) {
+    const id = decodeURIComponent(restoreMatch[1])
+    const trip = tripArchive.find((item) => item.id === id)
+    if (!trip) {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'trip not found' }))
+      return
+    }
+    documentSnapshot = trip.document ?? null
+    writeFileSync(DOCUMENT_TMP, JSON.stringify({ document: documentSnapshot }))
+    renameSync(DOCUMENT_TMP, DOCUMENT_FILE)
+    saveUiState(trip.uiState ?? { plan: null, updatedAt: null })
+    bookingsState = trip.bookings ?? { items: [], updatedAt: null }
+    persistBookings()
+    startRuntime()
+    broadcast({ kind: 'reset' })
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true, trip: tripSummaries().find((item) => item.id === id), sessionId }))
+    return
+  }
+
+  const deleteTripMatch = req.method === 'DELETE' && url.pathname.match(/^\/api\/trips\/([^/]+)$/)
+  if (deleteTripMatch) {
+    const id = decodeURIComponent(deleteTripMatch[1])
+    const before = tripArchive.length
+    tripArchive = tripArchive.filter((item) => item.id !== id)
+    if (tripArchive.length === before) {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'trip not found' }))
+      return
+    }
+    persistTripArchive()
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ ok: true }))
+    return
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/reset') {
-    // New trip: wipe every surface and respawn the agent with a fresh session.
+    // New trip: archive the current workspace before clearing it. Automated
+    // verification can opt out with ?archive=false.
+    const archived = url.searchParams.get('archive') === 'false' ? null : archiveCurrentTrip()
     documentSnapshot = null
+    writeFileSync(DOCUMENT_TMP, JSON.stringify({ document: null }))
+    renameSync(DOCUMENT_TMP, DOCUMENT_FILE)
     saveUiState({ plan: null, updatedAt: null })
     bookingsState = { items: [], updatedAt: null }
     persistBookings()
     startRuntime()
     broadcast({ kind: 'reset' })
     res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: true, sessionId }))
+    res.end(JSON.stringify({ ok: true, archived: archived ? archived.id : null, sessionId }))
     return
   }
 
   if (req.method === 'GET' && url.pathname === '/api/catalog') {
-    res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify(catalog ?? { places: [] }))
+    const destination = url.searchParams.get('destination')?.trim()
+    if (!FOURSQUARE_API_KEY) {
+      res.writeHead(503, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'FOURSQUARE_API_KEY is not configured.' }))
+      return
+    }
+    try {
+      const responseCatalog = await getFoursquareCatalog({
+        apiKey: FOURSQUARE_API_KEY,
+        destination,
+        page: url.searchParams.get('page') ?? 0,
+      })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(responseCatalog))
+    } catch (err) {
+      console.warn(`[bridge] Foursquare unavailable: ${err.message}`)
+      res.writeHead(502, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'Live place data is temporarily unavailable.' }))
+    }
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/weather') {
+    const destination = url.searchParams.get('destination')?.trim()
+    const startDate = url.searchParams.get('startDate')
+    const endDate = url.searchParams.get('endDate')
+    if (!destination || !startDate || !endDate) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: 'destination, startDate and endDate are required' }))
+      return
+    }
+    try {
+      const weather = await getTripWeather({ destination, startDate, endDate })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(weather))
+    } catch (err) {
+      const status = /valid date range|31 days/.test(err.message) ? 400 : 502
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: err.message }))
+    }
     return
   }
 
@@ -426,6 +590,7 @@ server.listen(PORT, () => {
   console.log(`[bridge] listening on http://127.0.0.1:${PORT}`)
   console.log(`[bridge] model=${PROVIDER}/${MODEL} session=${sessionId}`)
   console.log(`[bridge] runtime bin: ${HARNESS_BIN}`)
+  console.log(`[bridge] runtime profile: ${HARNESS_PROFILE ?? 'legacy-cordis'}`)
 })
 
 process.on('SIGINT', shutdown)
@@ -433,7 +598,7 @@ process.on('SIGTERM', shutdown)
 
 async function shutdown() {
   try { await request('shutdown', undefined, 5000) } catch {}
-  child.stdin.end()
-  setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL') }, 3000)
+  child?.stdin.end()
+  setTimeout(() => { if (child && child.exitCode === null) child.kill('SIGKILL') }, 3000)
   process.exit(0)
 }

@@ -1,3 +1,5 @@
+import type { PackingItem, TripWeather } from '../types'
+
 /**
  * The Document is the single source of truth for the whole app. It is a plain,
  * JSON-serializable object (excalidraw-style): a flat list of nodes, a list of
@@ -67,6 +69,26 @@ export interface PlaceNode extends NodeBase {
     durationH?: number
     tags?: string[]
     description?: string
+    descriptionZh?: string
+    /** Frequently-changing facts stay optional until a trusted source exists. */
+    openingHours?: string
+    officialWebsite?: string
+    /** Attribution page for externally supplied description/photo content. */
+    contentSourceUrl?: string
+    reservation?: {
+      required?: boolean
+      bookingUrl?: string
+    }
+    seasonality?: {
+      type?: string
+      bestPeriod?: string
+      relevantForTrip?: boolean
+    }
+    verification?: {
+      verified: boolean
+      sourceUrl?: string
+      checkedAt?: string
+    }
     /** Referenced media node ids (videos/images about this place). */
     media: string[]
     /** Hero image URL (real photo, resolved via a provider). */
@@ -147,6 +169,17 @@ export interface Document {
     updatedAt: string
     /** The user's initial destination, a global anchor. */
     destination?: string
+    /** Destination covered by the currently hydrated trusted catalog. */
+    catalogDestination?: string
+    /** IDs belonging to the active destination catalog. Old destinations stay
+     * in the document so user choices survive, but are hidden from this view. */
+    catalogPlaceIds?: string[]
+    startDate?: string
+    endDate?: string
+    categoryFilters?: string[]
+    /** Shared Phase 2 data used by both the weather workspace and itinerary. */
+    weather?: TripWeather
+    packing?: PackingItem[]
   }
   /** Current trip-planning phase. */
   phase: TripPhase
@@ -164,7 +197,7 @@ export function createDocument(id?: string): Document {
   return {
     version: 1,
     id: id ?? crypto.randomUUID(),
-    meta: { title: 'Untitled trip', createdAt: now, updatedAt: now },
+    meta: { title: 'Untitled trip', createdAt: now, updatedAt: now, categoryFilters: [] },
     phase: 'explore',
     nodes: [],
     edges: [],

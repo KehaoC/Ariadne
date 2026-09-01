@@ -3,6 +3,8 @@ import { gsap } from 'gsap'
 import { useDocument } from '../canvas/store'
 import { takeStackOpenRect, type StackOpenRect } from '../canvas/uiBus'
 import type { PlaceIntent } from '../canvas/document'
+import { useLanguage } from '../lib/i18n'
+import { localizedDescription } from '../lib/catalogTranslations'
 
 const STACK_ICON: Record<string, string> = {
   experience: '🎟️',
@@ -29,6 +31,7 @@ const FLING_Y = 150
  * - Keyboard: ← pass · ↓ maybe · → must · esc close.
  */
 export function StackOverlay({ onSend }: { onSend: (text: string) => void }) {
+  const { language } = useLanguage()
   const { doc, dispatch, placesById } = useDocument()
   const [closing, setClosing] = useState(false)
   const backdropRef = useRef<HTMLDivElement | null>(null)
@@ -304,7 +307,9 @@ export function StackOverlay({ onSend }: { onSend: (text: string) => void }) {
                   <div className="so-media-info">
                     <h2 className="so-name">{current.place.nameZh ?? current.place.name}</h2>
                     {current.place.nameZh && <div className="so-name-en">{current.place.name}</div>}
-                    {current.place.description && <p className="so-desc">{current.place.description}</p>}
+                    {localizedDescription(current.id, current.place.description, current.place.descriptionZh, language) && (
+                      <p className="so-desc">{localizedDescription(current.id, current.place.description, current.place.descriptionZh, language)}</p>
+                    )}
                   </div>
                   <div className={`so-stamp so-stamp-must${dragIntent === 'must' ? ' is-on' : ''}`}>❤️ Must go</div>
                   <div className={`so-stamp so-stamp-pass${dragIntent === 'pass' ? ' is-on' : ''}`}>✕ Pass</div>

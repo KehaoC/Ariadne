@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDocument } from '../canvas/store'
 import { placeOnCanvas } from '../canvas/layout'
 import { tweenCamera } from '../canvas/tween'
-import { setCatalogCache, getCatalogPlace, type CatalogPlaceLite } from '../canvas/catalogCache'
+import { setCatalogCache, getCatalogPlace, placeNodeFromCatalog, type CatalogPlaceLite } from '../canvas/catalogCache'
 import type { PlaceNode } from '../canvas/document'
+import { useLanguage } from '../lib/i18n'
+import { localizedDescription } from '../lib/catalogTranslations'
 
 const CATEGORY_LABEL: Record<string, string> = {
   food: 'food',
@@ -24,6 +26,7 @@ interface FeedItem {
   durationH?: number
   imageUrl?: string
   description?: string
+  descriptionZh?: string
   intent?: 'must' | 'maybe' | 'pass'
   saved: boolean
   reason: string | null
@@ -33,31 +36,6 @@ interface FeedItem {
 
 function priceLabelOf(p?: { amount?: number; currency?: string; level?: string }) {
   return p?.amount ? `~${Math.round(p.amount / 1000)}k ${p.currency}` : p?.level
-}
-
-function nodeFromCatalog(c: CatalogPlaceLite, saved = false): PlaceNode {
-  return {
-    id: c.id,
-    type: 'place',
-    state: saved ? 'saved' : 'candidate',
-    source: 'feed',
-    x: 0,
-    y: 0,
-    z: 0,
-    place: {
-      name: c.name,
-      nameZh: c.nameZh,
-      geo: c.geo ?? { lat: 0, lng: 0 },
-      category: (c.category as PlaceNode['place']['category']) ?? 'attraction',
-      area: c.area,
-      price: c.price,
-      durationH: c.durationH,
-      tags: c.tags,
-      description: c.description,
-      media: [],
-      imageUrl: c.image,
-    },
-  }
 }
 
 /**
@@ -73,15 +51,26 @@ export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
   docRef.current = doc
 
   useEffect(() => {
-    fetch('/api/catalog')
+    let cancelled = false
+    const destination = (doc.meta.destination ?? '').trim()
+    if (!destination) {
+      setCatalog([])
+      return
+    }
+    const timer = window.setTimeout(() => fetch(`/api/catalog?destination=${encodeURIComponent(destination)}`)
       .then((r) => r.json())
       .then((c) => {
+        if (cancelled) return
         const places = Array.isArray(c?.places) ? c.places : []
         setCatalog(places)
         setCatalogCache(places)
       })
-      .catch(() => {})
-  }, [])
+      .catch(() => {}), 600)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [doc.meta.destination])
 
   const { saved, picks, unrated } = useMemo(() => {
     const places = doc.nodes.filter((n): n is PlaceNode => n.type === 'place')
@@ -114,6 +103,7 @@ export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
         durationH: p.place.durationH,
         imageUrl: p.place.imageUrl,
         description: p.place.description,
+        descriptionZh: p.place.descriptionZh,
         intent: p.place.intent,
         saved: p.state === 'saved',
         reason:
@@ -154,6 +144,7 @@ export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
         durationH: c.durationH,
         imageUrl: c.image,
         description: c.description,
+        descriptionZh: c.descriptionZh,
         saved: false,
         reason: topArea ? `You ❤️ ${topArea}` : catScore > 0 ? `More ${CATEGORY_LABEL[c.category] ?? 'picks'} you like` : 'New for you',
         score: catScore + areaScore * 1.2 + tagScore,
@@ -173,6 +164,7 @@ export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
         durationH: p.place.durationH,
         imageUrl: p.place.imageUrl,
         description: p.place.description,
+        descriptionZh: p.place.descriptionZh,
         saved: false,
         reason: null,
         score: 0,
@@ -185,7 +177,7 @@ export function DiscoverPanel({ bare = false }: { bare?: boolean }) {
   function ensureNode(item: FeedItem, asSaved = false) {
     if (item.inDoc) return
     const c = getCatalogPlace(item.id)
-    if (c) dispatch({ type: 'addNode', node: nodeFromCatalog(c, asSaved) })
+    if (c) dispatch({ type: 'addNode', node: placeNodeFromCatalog(c, asSaved ? 'saved' : 'candidate') })
   }
 
   function toggleSave(item: FeedItem) {
@@ -292,6 +284,8 @@ function FeedCard({
   onAdd: () => void
   onDragStart: (e: React.DragEvent, item: FeedItem) => void
 }) {
+  const { language } = useLanguage()
+  const description = localizedDescription(item.id, item.description, item.descriptionZh, language)
   return (
     <div className={`discover-card${leaving ? ' is-leaving' : ''}`} draggable onDragStart={(e) => onDragStart(e, item)}>
       <div className="discover-hero">
@@ -303,13 +297,13 @@ function FeedCard({
         {item.intent && <span className="discover-intent" data-intent={item.intent} />}
       </div>
       <div className="discover-content">
-        <div className="discover-name">{item.nameZh ?? item.name}</div>
+        <div className="discover-name">{language === 'zh' ? item.nameZh ?? item.name : item.name}</div>
         <div className="discover-meta">
           {[item.area, item.priceLabel, item.durationH != null && item.durationH < 24 ? `${item.durationH}h` : null]
             .filter(Boolean)
             .join(' · ')}
         </div>
-        {item.description && <div className="discover-desc">{item.description}</div>}
+        {description && <div className="discover-desc">{description}</div>}
         {item.reason && <div className="discover-reason">{item.reason}</div>}
         <button className="discover-add-full" onClick={onAdd}>
           Add to workspace

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDocument } from './store'
 import { CanvasNodeView } from './CanvasNodeView'
+import { MapNodeView } from './MapNodeView'
 import { EdgeLayer } from './EdgeLayer'
 import { placeOnCanvas } from './layout'
 import type { Node } from './document'
@@ -50,6 +51,7 @@ export function InfiniteCanvas() {
   }, [onCanvas, doc.selection])
 
   const { x, y, zoom } = doc.camera
+  const fixedMap = onCanvas.find((node): node is Extract<Node, { type: 'map' }> => node.type === 'map')
 
   const gridStyle = {
     backgroundPosition: `${x}px ${y}px`,
@@ -211,6 +213,14 @@ export function InfiniteCanvas() {
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
+      {fixedMap && (
+        <MapNodeView
+          node={fixedMap}
+          selected={false}
+          fixed
+          onPointerDown={() => {}}
+        />
+      )}
       <div
         className="canvas-world"
         style={{
@@ -219,9 +229,7 @@ export function InfiniteCanvas() {
         }}
       >
         <EdgeLayer />
-        {onCanvas
-          .filter((node) => doc.phase !== 'explore' || node.type !== 'map')
-          .map((node) => (
+        {onCanvas.filter((node) => node.id !== fixedMap?.id).map((node) => (
             <CanvasNodeView
               key={node.id}
               node={node}
