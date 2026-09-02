@@ -25,17 +25,17 @@ export interface ToolActivity {
   status: 'running' | 'done'
 }
 
-const TOOL_LABELS: Record<string, string> = {
-  search_catalog: 'Curating places',
-  read_document: 'Reading the canvas',
-  update_document: 'Arranging the canvas',
-  update_plan: 'Writing the itinerary',
-  read_ui_context: 'Reading your edits',
-  search_flights: 'Checking live flights',
-  search_hotels: 'Finding stays',
-  search_pois: 'Checking tickets',
-  propose_bookings: 'Building your checkout',
-  read_bookings: 'Verifying payment',
+const TOOL_LABELS: Record<string, { zh: string; en: string }> = {
+  search_catalog: { zh: '正在整理景点', en: 'Curating places' },
+  read_document: { zh: '正在读取画布', en: 'Reading the canvas' },
+  update_document: { zh: '正在整理画布', en: 'Arranging the canvas' },
+  update_plan: { zh: '正在编排行程', en: 'Writing the itinerary' },
+  read_ui_context: { zh: '正在读取你的修改', en: 'Reading your edits' },
+  search_flights: { zh: '正在查询实时航班', en: 'Checking live flights' },
+  search_hotels: { zh: '正在查找住宿', en: 'Finding stays' },
+  search_pois: { zh: '正在查询门票', en: 'Checking tickets' },
+  propose_bookings: { zh: '正在生成预订清单', en: 'Building your checkout' },
+  read_bookings: { zh: '正在核实付款', en: 'Verifying payment' },
 }
 
 export interface AgentState {
@@ -62,7 +62,7 @@ function parsePlan(text: string): TravelPlan | null {
   }
 }
 
-export function useAgent(): AgentState {
+export function useAgent(responseLanguage: 'zh' | 'en' = 'en'): AgentState {
   const [connected, setConnected] = useState(false)
   const [running, setRunning] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
@@ -75,6 +75,18 @@ export function useAgent(): AgentState {
   // We track the in-flight assistant message outside state so token deltas do
   // not re-render the whole list on every chunk.
   const draftRef = useRef<string>('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void Promise.all([
+      fetch('/api/ui-state', { signal: controller.signal }).then((response) => response.json()),
+      fetch('/api/bookings', { signal: controller.signal }).then((response) => response.json()),
+    ]).then(([savedUi, savedBookings]) => {
+      setPlan(savedUi?.plan ?? null)
+      setBookings(Array.isArray(savedBookings?.items) ? savedBookings.items : [])
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -186,7 +198,7 @@ export function useAgent(): AgentState {
             const act: ToolActivity = {
               id: data.callId ?? crypto.randomUUID(),
               name: data.name,
-              label: TOOL_LABELS[data.name] ?? data.name,
+              label: TOOL_LABELS[data.name]?.[responseLanguage] ?? data.name,
               status: 'running',
             }
             setActivities((prev) => [...prev.filter((a) => a.id !== act.id), act])
@@ -217,7 +229,7 @@ export function useAgent(): AgentState {
       controller.abort()
       streamRef.current = null
     }
-  }, [])
+  }, [responseLanguage])
 
   const send = useCallback(async (text: string) => {
     const trimmed = text.trim()
@@ -228,9 +240,15 @@ export function useAgent(): AgentState {
     await fetch('/api/message', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: trimmed }),
+      body: JSON.stringify({
+        // Keep the visible user bubble clean, but explicitly bind every turn
+        // to the UI language. This also overrides an older English session.
+        text: responseLanguage === 'zh'
+          ? `[Response language: Simplified Chinese. Answer all prose in Simplified Chinese unless I explicitly request another language.]\n\n${trimmed}`
+          : `[Response language: English. Answer all prose in English unless I explicitly request another language.]\n\n${trimmed}`,
+      }),
     })
-  }, [])
+  }, [responseLanguage])
 
   const updatePlan = useCallback(async (nextPlan: TravelPlan) => {
     // Optimistic local update, then persist to the bridge (single source of

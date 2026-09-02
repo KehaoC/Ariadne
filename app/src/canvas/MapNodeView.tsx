@@ -3,6 +3,9 @@ import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-
 import L from 'leaflet'
 import { useDocument } from './store'
 import type { MapNode, Node } from './document'
+import { matchesAttractionFilters } from '../lib/attractionPlanner'
+import { useLanguage } from '../lib/i18n'
+import { localizedDescription } from '../lib/catalogTranslations'
 
 const CATEGORY_ICON: Record<string, string> = {
   food: '🍜',
@@ -14,13 +17,23 @@ const CATEGORY_ICON: Record<string, string> = {
 }
 
 /** Emoji pin via divIcon — avoids leaflet's default marker image path issues. */
-function pinIcon(emoji: string) {
+function pinIcon(emoji: string, intent: string | undefined, selected: boolean) {
+  const state = intent === 'must' ? 'must' : intent === 'maybe' ? 'maybe' : 'unselected'
   return L.divIcon({
-    className: 'map-pin',
+    className: `map-pin is-${state}${selected ? ' is-selected' : ''}`,
     html: `<div class="map-pin-inner">${emoji}</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   })
+}
+
+function MapSelectionEffect({ place }: { place?: Extract<Node, { type: 'place' }> }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!place) return
+    map.flyTo([place.place.geo.lat, place.place.geo.lng], Math.max(map.getZoom(), 12), { duration: 0.55 })
+  }, [map, place])
+  return null
 }
 
 /** Glides the map to cover every projected place whenever the set changes. */
@@ -65,6 +78,7 @@ interface Props {
   node: MapNode
   selected: boolean
   onPointerDown: (e: React.PointerEvent, node: Node) => void
+  fixed?: boolean
 }
 
 /**
@@ -72,14 +86,26 @@ interface Props {
  * canvas); the map surface itself owns panning and wheel-zoom so you can
  * actually read the map — dragging it never teleports the node.
  */
-export function MapNodeView({ node, selected, onPointerDown }: Props) {
+export function MapNodeView({ node, selected, onPointerDown, fixed = false }: Props) {
+  const { language, pick } = useLanguage()
   const { doc, dispatch } = useDocument()
 
   const subscribed = new Set(node.map.subscribed)
-  const places = doc.nodes.filter(
-    (n): n is Extract<Node, { type: 'place' }> =>
-      n.type === 'place' && n.state === 'on-canvas' && (subscribed.size === 0 || subscribed.has(n.id)),
-  )
+  const filters = doc.meta.categoryFilters ?? []
+  const attractionCategories = new Set(['attraction', 'activity', 'shopping'])
+  const requestedDestination = (doc.meta.destination ?? '').toLowerCase()
+  const catalogDestination = (doc.meta.catalogDestination ?? '').toLowerCase()
+  const catalogMatches = !requestedDestination || !catalogDestination || requestedDestination.includes(catalogDestination) || catalogDestination.includes(requestedDestination)
+  const activeCatalogIds = doc.meta.catalogPlaceIds ? new Set(doc.meta.catalogPlaceIds) : null
+  const places = doc.nodes
+    .filter((n): n is Extract<Node, { type: 'place' }> => n.type === 'place')
+    .filter((n) => !activeCatalogIds || activeCatalogIds.has(n.id))
+    .filter((n) => doc.phase === 'explore'
+      ? catalogMatches && attractionCategories.has(n.place.category) && n.place.intent !== 'pass' && matchesAttractionFilters(n, filters)
+      : catalogMatches && attractionCategories.has(n.place.category) && (n.place.intent === 'must' || n.place.intent === 'maybe'))
+    .filter((n) => subscribed.size === 0 || subscribed.has(n.id))
+    .filter((n) => Number.isFinite(n.place.geo.lat) && Number.isFinite(n.place.geo.lng))
+  const selectedPlace = places.find((place) => doc.selection.includes(place.id))
   const placeById = new Map(places.map((p) => [p.id, p]))
 
   const routes = doc.edges
@@ -120,18 +146,20 @@ export function MapNodeView({ node, selected, onPointerDown }: Props) {
 
   return (
     <div
-      className={`canvas-node-map${selected ? ' is-selected' : ''}`}
-      style={{ width, height, left: node.x, top: node.y }}
+      className={`canvas-node-map${selected ? ' is-selected' : ''}${fixed ? ' is-fixed' : ''}`}
+      style={fixed ? undefined : { width, height, left: node.x, top: node.y }}
     >
       <div
         className="map-handle"
         onPointerDown={(e) => {
           e.stopPropagation()
-          onPointerDown(e, node)
+          if (!fixed) onPointerDown(e, node)
         }}
       >
-        <span className="map-handle-title">🗺 Route map</span>
-        <span className="map-handle-hint">drag here to move · scroll to zoom</span>
+        <span className="map-handle-title">🗺 {pick('景点地图', 'Attraction map')} <small>{places.length}</small></span>
+        <span className="map-handle-hint">{fixed
+          ? pick('固定地图 · 列表与标记双向联动', 'Fixed map · cards and markers stay in sync')
+          : pick('列表与标记双向联动 · 滚轮缩放', 'Cards and markers stay in sync · scroll to zoom')}</span>
       </div>
       <div
         className="map-surface"
@@ -151,13 +179,34 @@ export function MapNodeView({ node, selected, onPointerDown }: Props) {
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <MapEffects places={places} />
+          <MapSelectionEffect place={selectedPlace} />
           <MapControls places={places} />
           {places.map((p) => (
-            <Marker key={p.id} position={[p.place.geo.lat, p.place.geo.lng]} icon={pinIcon(CATEGORY_ICON[p.place.category] ?? '📍')}>
+            <Marker
+              key={p.id}
+              position={[p.place.geo.lat, p.place.geo.lng]}
+              icon={pinIcon(CATEGORY_ICON[p.place.category] ?? '📍', p.place.intent, doc.selection.includes(p.id))}
+              eventHandlers={{ click: () => dispatch({ type: 'setSelection', ids: [p.id] }) }}
+            >
               <Popup>
                 <div className="map-popup">
+                  {p.place.imageUrl && (
+                    <img
+                      className="map-popup-image"
+                      src={p.place.imageUrl}
+                      alt={p.place.nameZh ?? p.place.name}
+                      loading="lazy"
+                    />
+                  )}
+                  <div className="map-popup-content">
                   <div className="map-popup-title">{CATEGORY_ICON[p.place.category] ?? '📍'} {p.place.nameZh ?? p.place.name}</div>
-                  {p.place.description && <div className="map-popup-desc">{p.place.description}</div>}
+                  {localizedDescription(p.id, p.place.description, p.place.descriptionZh, language) && (
+                    <div className="map-popup-desc">
+                      {localizedDescription(p.id, p.place.description, p.place.descriptionZh, language)}
+                    </div>
+                  )}
+                  <div className="map-popup-status">{p.place.intent === 'must' ? pick('♥ 必去', '♥ Must go') : p.place.intent === 'maybe' ? pick('＋ 感兴趣', '＋ Interested') : pick('尚未选择', 'Unselected')}</div>
+                  </div>
                 </div>
               </Popup>
             </Marker>
@@ -171,13 +220,11 @@ export function MapNodeView({ node, selected, onPointerDown }: Props) {
           ))}
         </MapContainer>
       </div>
-      <div
-        className="map-resize"
-        onPointerDown={onResizeStart}
-        title="Drag to resize"
-      >
-        <svg width="12" height="12" viewBox="0 0 12 12"><path d="M11 1 1 11 M6 11 11 6 M11 11 11 11" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
-      </div>
+      {!fixed && (
+        <div className="map-resize" onPointerDown={onResizeStart} title="Drag to resize">
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M11 1 1 11 M6 11 11 6 M11 11 11 11" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
+        </div>
+      )}
     </div>
   )
 }

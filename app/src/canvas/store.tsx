@@ -5,6 +5,7 @@
  */
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode, type Dispatch } from 'react'
 import { createDocument, type Document, type Node, type NodeState, type Edge, type TripPhase, type PlaceIntent } from './document'
+import type { PackingItem, TripWeather } from '../types'
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -26,6 +27,10 @@ export type DocumentAction =
   | { type: 'clearSelection' }
   | { type: 'setCamera'; x: number; y: number; zoom: number }
   | { type: 'setDestination'; destination: string }
+  | { type: 'setTripMeta'; patch: { destination?: string; catalogDestination?: string; catalogPlaceIds?: string[]; startDate?: string; endDate?: string } }
+  | { type: 'setCategoryFilter'; categories: string[] }
+  | { type: 'setWeather'; weather: TripWeather }
+  | { type: 'setPacking'; items: PackingItem[] }
   | { type: 'setPhase'; phase: TripPhase }
   | { type: 'setIntent'; id: string; intent: PlaceIntent | undefined }
   | { type: 'setActiveStack'; stackId: string | null }
@@ -124,6 +129,29 @@ function reducer(doc: Document, action: DocumentAction): Document {
     case 'setDestination': {
       return { ...doc, meta: { ...doc.meta, destination: action.destination, updatedAt: stamp.updatedAt } }
     }
+    case 'setTripMeta': {
+      return {
+        ...doc,
+        meta: {
+          ...doc.meta,
+          destination: action.patch.destination ?? doc.meta.destination,
+          catalogDestination: action.patch.catalogDestination ?? doc.meta.catalogDestination,
+          catalogPlaceIds: action.patch.catalogPlaceIds ?? doc.meta.catalogPlaceIds,
+          startDate: action.patch.startDate ?? doc.meta.startDate,
+          endDate: action.patch.endDate ?? doc.meta.endDate,
+          updatedAt: stamp.updatedAt,
+        },
+      }
+    }
+    case 'setCategoryFilter': {
+      return { ...doc, meta: { ...doc.meta, categoryFilters: action.categories, updatedAt: stamp.updatedAt } }
+    }
+    case 'setWeather': {
+      return { ...doc, meta: { ...doc.meta, weather: action.weather, updatedAt: stamp.updatedAt } }
+    }
+    case 'setPacking': {
+      return { ...doc, meta: { ...doc.meta, packing: action.items, updatedAt: stamp.updatedAt } }
+    }
     case 'setPhase': {
       return { ...doc, phase: action.phase }
     }
@@ -141,8 +169,49 @@ function reducer(doc: Document, action: DocumentAction): Document {
       return { ...doc, activeStack: action.stackId }
     }
     case 'replaceDocument': {
-      // Remote documents never carry the ephemeral overlay state; keep ours.
-      return { ...action.document, activeStack: doc.activeStack }
+      // Agent snapshots can be based on a document captured just before the
+      // user clicked a status button. Merge them instead of allowing a stale
+      // snapshot to erase destination catalog nodes or user intent.
+      const remote = action.document
+      const localPlaces = new Map(
+        doc.nodes
+          .filter((node): node is Extract<Node, { type: 'place' }> => node.type === 'place')
+          .map((node) => [node.id, node]),
+      )
+      const remoteIds = new Set(remote.nodes.map((node) => node.id))
+      const mergedRemoteNodes = remote.nodes.map((node) => {
+        if (node.type !== 'place') return node
+        const local = localPlaces.get(node.id)
+        if (!local) return node
+        return {
+          ...node,
+          place: {
+            ...local.place,
+            ...node.place,
+            intent: local.place.intent ?? node.place.intent,
+          },
+        } as Node
+      })
+      const localCatalogPlaces = [...localPlaces.values()].filter((node) => !remoteIds.has(node.id))
+      return {
+        ...remote,
+        meta: {
+          ...remote.meta,
+          destination: doc.meta.destination ?? remote.meta.destination,
+          catalogDestination: doc.meta.catalogDestination ?? remote.meta.catalogDestination,
+          catalogPlaceIds: doc.meta.catalogPlaceIds ?? remote.meta.catalogPlaceIds,
+          startDate: doc.meta.startDate ?? remote.meta.startDate,
+          endDate: doc.meta.endDate ?? remote.meta.endDate,
+          categoryFilters: doc.meta.categoryFilters ?? remote.meta.categoryFilters,
+          weather: doc.meta.weather ?? remote.meta.weather,
+          packing: doc.meta.packing ?? remote.meta.packing,
+        },
+        nodes: [...mergedRemoteNodes, ...localCatalogPlaces],
+        selection: doc.selection.length > 0 ? doc.selection : remote.selection,
+        camera: doc.camera,
+        // Remote documents never carry the ephemeral overlay state; keep ours.
+        activeStack: doc.activeStack,
+      }
     }
     default:
       return doc
@@ -185,7 +254,7 @@ export function DocumentProvider({ children, initial }: { children: ReactNode; i
         const res = await fetch('/api/document')
         const body = await res.json()
         const remote = body?.document
-        if (!cancelled && remote && Array.isArray(remote.nodes) && remote.nodes.length > 1 && remote.camera) {
+        if (!cancelled && remote && Array.isArray(remote.nodes) && (remote.nodes.length > 1 || remote.meta?.destination) && remote.camera) {
           // activeStack is ephemeral UI state — never resume into an open overlay.
           dispatch({ type: 'replaceDocument', document: { ...remote, activeStack: null } })
         }
