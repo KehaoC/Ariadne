@@ -1,5 +1,10 @@
 # Ariadne
 
+The long-term Phase 2–7 product and engineering plan is stored in
+[`TRAVEL_AGENT_MASTER_SPEC.md`](./TRAVEL_AGENT_MASTER_SPEC.md). Repository
+development rules in [`AGENTS.md`](./AGENTS.md) require future work to follow
+that specification while implementing only the phase explicitly requested.
+
 **Travel, designed with an agent.** Ariadne is a demo of a complete
 explore → plan → book loop for trip planning, co-created with an AI agent on a
 shared visual canvas.
